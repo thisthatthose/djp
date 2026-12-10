@@ -493,6 +493,9 @@ input[type=number]:focus{outline:none;border-color:var(--amber)}
 .item{display:flex;align-items:center;border-bottom:1px solid #181b21;min-height:52px}
 .item .rowbtn{flex:1;min-width:0;display:flex;align-items:center;gap:10px;min-height:inherit;padding:6px 4px 6px 10px;text-align:left;color:inherit}
 .item .rowbtn:active{background:#ffffff08}
+.item.lp-hold{background-image:linear-gradient(90deg,var(--cyan-dim),var(--cyan-dim));background-repeat:no-repeat;background-size:0% 100%;animation:lpfill 2s linear forwards}
+@keyframes lpfill{to{background-size:100% 100%}}
+.item .rowbtn{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .item .nm{flex:1;min-width:0;font-size:14px}
 .item .nm-title{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .item .nm-meta{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-top:3px}
@@ -814,7 +817,7 @@ body.vid .stage.active{flex:1 1 0;height:auto;min-height:130px;max-height:none;a
       </div>
 
       <div class="tabs" id="ltabs" role="tablist" aria-label="보기 선택">
-        <button role="tab" data-t="q" id="tab-q">현재<span class="n"></span></button>
+        <button role="tab" data-t="q" id="tab-q">재생목록<span class="n"></span></button>
         <button role="tab" data-t="u" id="tab-u">URL<span class="n"></span></button>
         <button role="tab" data-t="p" id="tab-p">지정<span class="n"></span></button>
         <button role="tab" data-t="r" id="tab-r">최근</button>
@@ -2079,7 +2082,7 @@ function mkRow(r){
     b.append(el('span','no',String(r.i+1).padStart(2,'0')),nameCell(t.name,t.url?t.e.dir:'',t.key,ut),el('span','du',t.dur?fmt(t.dur):(t.ytId?'YT':(t.url?'STREAM':'--:--'))));
     if(r.i===idx){li.classList.add('on');b.setAttribute('aria-current','true');}
     const tg=el('button','tgbtn','#');tg.dataset.act='tagedit';tg.dataset.k=t.key;tg.setAttribute('aria-label',t.name+' 이름 및 태그 편집');
-    const rm=el('button','rm','✕');rm.dataset.act='qrm';rm.setAttribute('aria-label',t.name+' 대기열에서 삭제');
+    const rm=el('button','rm','✕');rm.dataset.act='qrm';rm.setAttribute('aria-label',t.name+' 재생목록에서 삭제');
     li.append(b,tg,rm);
   }else if(r.k==='p'){
     const p=r.p,src=pinSource(p),b=el('button','rowbtn');b.dataset.act='pin';b.dataset.id=p.id;
@@ -2145,16 +2148,16 @@ function renderSub(){
   if(ltab==='u'){
     const n=ctxEntries().length;
     info(n?`스트리밍 URL ${n}개`:'저장된 URL 없음');
-    if(n){add('▶ 전체재생','play-all','URL 목록 전체 재생');add('＋ 대기열','queue-ctx','URL 목록 대기열에 추가');}
+    if(n){add('▶ 전체재생','play-all','URL 목록 전체 재생');add('＋ 재생목록','queue-ctx','URL 목록 재생목록에 추가');}
     return;
   }
   if(query||activeTag){const n=buildRows().length;info(`검색/태그 결과 ${n}개`);if(n&&ltab!=='q')add('▶ 재생','play-all','결과 전체 재생');return;}
-  if(ltab==='q'){info(list.length?`대기열 ${list.length}개`:'대기열이 비어 있어요');if(list.length)add('비우기','qclear');}
+  if(ltab==='q'){info(list.length?`재생목록 ${list.length}개`:'재생목록이 비어 있어요');if(list.length)add('비우기','qclear');}
   else if(ltab==='r'){const n=recentList().length;info(n?`최근 재생 ${n}개`:'최근 재생 기록');if(n){add('▶ 재생','play-all','최근 재생 목록 전체 재생');add('기록 삭제','rclear');}}
   else{
     if(fpath)add('←','up','상위 폴더');
     info(fpath||'폴더');
-    if(fpath){add('▶ 재생','dirplay-here','이 폴더 전체 재생');add('＋','queue-here','이 폴더를 대기열에 추가');}
+    if(fpath){add('▶ 재생','dirplay-here','이 폴더 전체 재생');add('＋','queue-here','이 폴더를 재생목록에 추가');}
     else if(HAS_FS&&libState.roots.length)add('↻ 스캔','rescan','폴더 다시 스캔');
   }
 }
@@ -2167,7 +2170,7 @@ function renderBanner(){
   b.hidden=true;
 }
 const EMPTY={
-  q:'대기열이 비어 있어요.\n＋ 파일 또는 ＋ URL로 MP3·WEBM·MP4를 추가하세요.',
+  q:'재생목록이 비어 있어요.\n＋ 파일 또는 ＋ URL로 MP3·WEBM·MP4를 추가하세요.',
   u:'저장된 스트리밍 URL이 없어요.\n상단 ＋ URL 버튼을 눌러 유튜브 링크나 음원/영상 주소를 추가하세요.',
   r:'아직 재생 기록이 없어요.',
   p:'저장한 구간이 없어요.\n플레이어에서 A·B를 지정하고 저장을 누르세요.',
@@ -2188,7 +2191,7 @@ function renderPanel(){
   const nl=$('#nolist');nl.style.whiteSpace='pre-line';nl.textContent=rows.length?'':(query||activeTag)?'조건에 맞는 항목이 없어요.':EMPTY[ltab];nl.style.display=rows.length?'none':'block';
 }
 function renderList(){updateInfo();renderPanel();qSave();}
-/* 대기열(플레이리스트) 저장·복원: 곡의 key 목록만 저장 (파일 자체는 브라우저가 보관할 수 없음) */
+/* 재생목록(플레이리스트) 저장·복원: 곡의 key 목록만 저장 (파일 자체는 브라우저가 보관할 수 없음) */
 const QKEY='daijou.queue.v1';let qReady=false,qT=null;
 function qSave(){
   if(!qReady)return;
@@ -2257,9 +2260,9 @@ function playEntries(ents,start){
 }
 function appendEntries(ents){
   const have=new Set(list.map(t=>t.key)),add=ents.filter(e=>isOn(e)&&!have.has(e.key));
-  if(!add.length){toast(ents.some(isOn)?'이미 대기열에 있어요':'파일을 먼저 선택해 주세요');return;}
+  if(!add.length){toast(ents.some(isOn)?'이미 재생목록에 있어요':'파일을 먼저 선택해 주세요');return;}
   const first=list.length;add.forEach(e=>list.push(mkItem(e)));renderList();
-  if(idx<0)loadTrack(first,true);else toast(`${add.length}개 대기열에 추가`);
+  if(idx<0)loadTrack(first,true);else toast(`${add.length}개 재생목록에 추가`);
 }
 $('#p-list').addEventListener('click',e=>{
   const b=e.target.closest('[data-act]');if(!b)return;
@@ -2272,7 +2275,12 @@ $('#p-list').addEventListener('click',e=>{
     case 'edel':removeEntry(b.dataset.k);break;
     case 'tagedit':openEditByKey(b.dataset.k);break;
     case 'qclear':list=[];stopAll();break;
-    case 'eplay':{const ents=ctxEntries();playEntries(ents,ents.findIndex(x=>x.key===b.dataset.k));break;}
+    case 'eplay':{
+      const e=lib.get(b.dataset.k);if(!e)break;
+      const at=list.findIndex(t=>t.key===e.key);
+      if(at>=0&&isOn(e)){loadTrack(at,true);toggleList(false);}
+      else playEntries([e],0);
+      break;}
     case 'play-all':playEntries(ctxEntries(),0);break;
     case 'queue-ctx':appendEntries(ctxEntries());break;
     case 'dir':fpath=b.dataset.p;renderPanel();break;
@@ -2285,6 +2293,35 @@ $('#p-list').addEventListener('click',e=>{
     case 'more':appendRows();break;
   }
 });
+
+/* 라이브러리 곡 2초 길게 누르기 → 재생목록에 추가 */
+(function(){
+  const HOLD=2000,MOVE=10;
+  let tmr=null,sx=0,sy=0,row=null,swallow=false;
+  const host=$('#p-list');
+  const stop=()=>{clearTimeout(tmr);tmr=null;if(row){row.classList.remove('lp-hold');row=null;}};
+  host.addEventListener('pointerdown',ev=>{
+    if(ev.pointerType==='mouse'&&ev.button!==0)return;
+    const b=ev.target.closest('.rowbtn[data-act="eplay"]');if(!b)return;
+    stop();swallow=false;sx=ev.clientX;sy=ev.clientY;
+    row=b.closest('li');row.classList.add('lp-hold');
+    const k=b.dataset.k;
+    tmr=setTimeout(()=>{
+      tmr=null;if(row){row.classList.remove('lp-hold');row=null;}
+      swallow=true;
+      try{navigator.vibrate&&navigator.vibrate(30);}catch(e){}
+      const e=lib.get(k);if(e)appendEntries([e]);
+    },HOLD);
+  });
+  host.addEventListener('pointermove',ev=>{if(tmr&&(Math.abs(ev.clientX-sx)>MOVE||Math.abs(ev.clientY-sy)>MOVE))stop();});
+  ['pointerup','pointercancel','pointerleave'].forEach(n=>host.addEventListener(n,()=>{if(tmr)stop();if(swallow)setTimeout(()=>{swallow=false;},500);}));
+  host.addEventListener('scroll',()=>{if(tmr)stop();},true);
+  host.addEventListener('contextmenu',ev=>{if(ev.target.closest('.rowbtn[data-act="eplay"]'))ev.preventDefault();});
+  /* 길게 눌러 추가한 직후의 click은 무시(재생 시작 방지) */
+  host.addEventListener('click',ev=>{
+    if(swallow){swallow=false;ev.stopImmediatePropagation();ev.preventDefault();}
+  },true);
+})();
 
 function addFiles(files){
   const arr=[...files].filter(f=>/^(audio|video)\//.test(f.type)||AUDIO_EXT.test(f.name));
