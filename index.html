@@ -2187,7 +2187,23 @@ function renderPanel(){
   appendRows(want);sc.scrollTop=same?keep:0;
   const nl=$('#nolist');nl.style.whiteSpace='pre-line';nl.textContent=rows.length?'':(query||activeTag)?'조건에 맞는 항목이 없어요.':EMPTY[ltab];nl.style.display=rows.length?'none':'block';
 }
-function renderList(){updateInfo();renderPanel();}
+function renderList(){updateInfo();renderPanel();qSave();}
+/* 대기열(플레이리스트) 저장·복원: 곡의 key 목록만 저장 (파일 자체는 브라우저가 보관할 수 없음) */
+const QKEY='daijou.queue.v1';let qReady=false,qT=null;
+function qSave(){
+  if(!qReady)return;
+  clearTimeout(qT);
+  qT=setTimeout(()=>{try{localStorage.setItem(QKEY,JSON.stringify({v:1,k:list.map(t=>t.key).filter(Boolean)}));}catch(e){}},300);
+}
+function qLoad(){
+  try{
+    const o=JSON.parse(localStorage.getItem(QKEY)||'{}');
+    (o.k||[]).forEach(k=>{const e=lib.get(k);if(e)list.push(mkItem(e));});
+  }catch(err){}
+  qReady=true;
+  if(list.length)renderList();
+}
+addEventListener('pagehide',()=>{if(!qReady)return;try{localStorage.setItem(QKEY,JSON.stringify({v:1,k:list.map(t=>t.key).filter(Boolean)}));}catch(e){}});
 function toggleList(on){
   const open=on===undefined?!rack.classList.contains('list-open'):on;
   const had=rack.classList.contains('list-open');
@@ -2384,6 +2400,8 @@ let loadTok=0,accT=0,lastCT=0,counted=false,urlRetry=false;
 function loadTrack(n,autoplay){
   if(n<0||n>=list.length)return;
   const t=list[n],tok=++loadTok;
+  if(!t.url&&!t.ytId&&!t.file&&t.e&&t.e.file)t.file=t.e.file;
+  if(!t.url&&!t.ytId&&!t.file&&!(t.e&&t.e.handle)){toast('내 기기 파일이에요 · 폴더를 다시 연결해 주세요');relinkAll();return;}
   if(!t.url&&t.e&&t.e.handle){
     (async()=>{const h=t.e.handle;try{return await h.getFile();}catch(e0){
         try{if((await h.requestPermission({mode:'read'}))==='granted')return await h.getFile();}catch(e1){}
@@ -3037,6 +3055,7 @@ applyPitchLock();applyAudio(true);toolsUI();
 }
 
 libInit();
+qLoad();
 new ResizeObserver(()=>{needsDraw=true;}).observe(document.body);
 addEventListener('resize',()=>{needsDraw=true;});
 loop();
