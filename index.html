@@ -316,17 +316,17 @@ canvas{display:block}
 .wb{flex:1 1 0;min-width:0}
 
 .tbtn{
-  width:var(--u);height:var(--u);border-radius:4px;
+  width:calc(var(--u) + 10px);height:calc(var(--u) + 8px);border-radius:4px;
   display:flex;align-items:center;justify-content:center;flex:0 1 auto;min-width:28px;
   background:linear-gradient(180deg,#2a2e37 0%,#1b1e24 100%);
   border:1px solid #383d49;border-top-color:#494f5e;border-bottom-color:#0e1013;
   box-shadow:0 2px 3px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.1);
 }
-.tbtn svg{width:46%;height:46%;fill:#c8cfd9}
+.tbtn svg{width:50%;height:50%;fill:#c8cfd9}
 .tbtn:active{transform:translateY(1px);box-shadow:0 1px 1px #000,inset 0 2px 4px rgba(0,0,0,.7)}
 
 .tbtn.play{
-  width:calc(var(--u) + 8px);height:var(--u);border-radius:4px;
+  width:calc(var(--u) + 20px);height:calc(var(--u) + 8px);border-radius:4px;
   background:linear-gradient(180deg,#362c1c 0%,#241d12 100%);
   border:1px solid #8a5b14;border-top-color:#b87b1e;
   box-shadow:0 2px 4px rgba(0,0,0,.75),inset 0 1px 0 rgba(255,205,115,.2);
@@ -407,11 +407,12 @@ canvas{display:block}
   font-size:clamp(8.5px,2.2vw,10.5px);white-space:nowrap;
 }
 .lyr-box .lyr-single .lyr-view{flex:0.85 1 0;padding:0 4px}
-.lyr-box .lyr-single .lyr-sync{flex:1.45 1 0;padding:0 4px;gap:3px}
+.lyr-box .lyr-single .lyr-sync{flex:1.45 1 calc(var(--u) - 3px);padding:0 4px;gap:3px}
 .lyr-box .lyr-single .btn.sqb{
   flex:none;width:calc(var(--u) - 6px);min-width:24px;padding:0!important;
   font-size:calc(var(--fs) + 1.5px);font-weight:800;
 }
+.lyr-box .lyr-single #syncUndo{width:calc(2*(var(--u) - 6px) + 3px)}
 .lyr-box #lyricOpenEditBtn{font-weight:800;letter-spacing:.02em}
 .lyr-box #lyricSyncBtn{
   font-weight:800;color:#d6ffea;
@@ -461,10 +462,17 @@ input[type=number]:focus{outline:none;border-color:var(--amber)}
 .lh{display:flex;align-items:center;gap:6px;flex:none}
 .lh b{font:800 11.5px var(--lcd);letter-spacing:.2em;color:var(--silk);flex:1;text-align:center}
 .lh .btn{height:34px;font-size:10.5px;padding:0 10px}
+.lh .btn.open{
+  color:var(--amber);
+  background:linear-gradient(180deg,#362c1c 0%,#241d12 100%);
+  border-color:#8a5b14;border-top-color:#b87b1e;
+  box-shadow:0 2px 4px rgba(0,0,0,.7),0 0 10px rgba(255,158,0,.16),inset 0 1px 0 rgba(255,205,115,.2);
+}
 .btn.urlbtn{
-  color:#031821;font-weight:800;
-  background:linear-gradient(180deg,#5ce1ff,#00a8d6);
-  border-color:#006e8c;border-top-color:#a6f0ff;
+  color:var(--cyan);font-weight:800;
+  background:linear-gradient(180deg,#152833 0%,#0f1d26 100%);
+  border-color:#146c8a;border-top-color:#1d8db3;
+  box-shadow:0 2px 4px rgba(0,0,0,.7),0 0 10px rgba(0,210,255,.16),inset 0 1px 0 rgba(110,230,255,.18);
 }
 
 .urlbox{display:none;flex-direction:column;gap:6px;padding:9px 10px;border-radius:4px;background:var(--panel);border:1px solid #2c3340;flex:none}
@@ -520,7 +528,7 @@ input[type=number]:focus{outline:none;border-color:var(--amber)}
 .nolist{color:var(--dim);text-align:center;padding:42px 12px;font-size:12.5px;line-height:1.6}
 .tabs{display:flex;gap:4px;flex:none}
 .tabs button{flex:1;height:36px;border-radius:3px;background:var(--panel);border:1px solid var(--line);font:700 12px 'Noto Sans KR',-apple-system,system-ui,sans-serif;color:var(--dim)}
-.tabs button[aria-selected=true]{color:#140d00;background:var(--amber);border-color:var(--amber)}
+.tabs button[aria-selected=true]{color:var(--cyan);background:linear-gradient(180deg,#1b2730 0%,#121a21 100%);border-color:#1a6e8c;border-top-color:#2596be;box-shadow:0 0 12px rgba(0,210,255,.16),inset 0 1px 0 rgba(130,230,255,.2)}
 .tabs .n{font:700 10.5px var(--lcd);margin-left:4px;opacity:.85}
 .subbar{display:flex;align-items:center;gap:6px;min-height:32px;flex:none}
 .subbar .path{flex:1;min-width:0;font:600 11px var(--lcd);color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -711,8 +719,8 @@ body.vid .stage.active{flex:1 1 0;height:auto;min-height:130px;max-height:none;a
 
       <span class="badge" id="badge">AUDIO</span>
       <button class="fs" id="fsBtn" aria-label="전체화면"><svg viewBox="0 0 24 24"><path d="M5 5h5v2H7v3H5zM14 5h5v5h-2V7h-3zM5 14h2v3h3v2H5zM17 14h2v3h-3v2h-5v-2h6z"/></svg></button>
-      <div class="seekflash l" id="sfL">−3s</div>
-      <div class="seekflash r" id="sfR">+3s</div>
+      <div class="seekflash l" id="sfL">−6s</div>
+      <div class="seekflash r" id="sfR">+6s</div>
       <div class="mini"><i id="miniBar"></i></div>
     </div>
 
@@ -750,13 +758,13 @@ body.vid .stage.active{flex:1 1 0;height:auto;min-height:130px;max-height:none;a
         </div>
       </div>
 
-      <!-- CONTROL : 앞으로 이동 3초 포함 트랜스포트 & 마스터 볼륨 -->
+      <!-- CONTROL : 앞으로 이동 6초 포함 트랜스포트 & 마스터 볼륨 -->
       <div class="mod transport" id="transport">
         <div class="mbody row roomy">
           <button class="tbtn" id="bPrev" aria-label="이전"><svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zM9.5 12 18 6v12z"/></svg></button>
-          <button class="tbtn" id="bBack" aria-label="3초 뒤로"><svg viewBox="0 0 24 24"><path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/><text x="12" y="16" font-size="8" text-anchor="middle" font-weight="700" fill="#c8cfd9">3</text></svg></button>
+          <button class="tbtn" id="bBack" aria-label="6초 뒤로"><svg viewBox="0 0 24 24"><path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/><text x="12" y="16" font-size="8" text-anchor="middle" font-weight="700" fill="#c8cfd9">6</text></svg></button>
           <button class="tbtn play" id="bPlay" aria-label="재생/일시정지"><svg class="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg><svg class="i-pause" viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg></button>
-          <button class="tbtn" id="bFwd" aria-label="3초 앞으로"><svg viewBox="0 0 24 24"><g transform="translate(24,0) scale(-1,1)"><path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/></g><text x="12" y="16" font-size="8" text-anchor="middle" font-weight="700" fill="#c8cfd9">3</text></svg></button>
+          <button class="tbtn" id="bFwd" aria-label="6초 앞으로"><svg viewBox="0 0 24 24"><g transform="translate(24,0) scale(-1,1)"><path d="M12 5V2L7 6l5 4V7a5 5 0 1 1-5 5H5a7 7 0 1 0 7-7z"/></g><text x="12" y="16" font-size="8" text-anchor="middle" font-weight="700" fill="#c8cfd9">6</text></svg></button>
           <button class="tbtn" id="bNext" aria-label="다음"><svg viewBox="0 0 24 24"><path d="M16 6h2v12h-2zM6 18V6l8.5 6z"/></svg></button>
           <div class="kcell" id="volCell" title="음량 (드래그 · 탭/클릭 음소거 · 더블탭 초기화)"><div id="volKnob"></div><span class="klab" id="volLab">VOL</span></div>
         </div>
@@ -777,8 +785,6 @@ body.vid .stage.active{flex:1 1 0;height:auto;min-height:130px;max-height:none;a
         <div class="mbody row lyr-single">
           <button class="btn lyr-view" id="lyricOpenEditBtn" title="가사 보기 · 시간 수정 · TXT/LRC 불러오기">EDIT</button>
           <button class="btn stamp lyr-sync" id="lyricSyncBtn" aria-pressed="false" title="현재 재생 시간을 다음 줄에 기록 (Enter)">SYNC <b id="syncCount">0/0</b></button>
-          <button class="btn sqb dis" id="syncP" aria-label="직전 싱크 0.3초 앞으로(+)" title="직전 싱크 +0.3초">＋</button>
-          <button class="btn sqb dis" id="syncM" aria-label="직전 싱크 0.3초 뒤로(−)" title="직전 싱크 −0.3초">−</button>
           <button class="btn sqb dis" id="syncUndo" aria-label="되돌리기 (직전 싱크 취소)" title="되돌리기 (Backspace)">↶</button>
           <div class="kcell" title="가사 색상 (드래그)"><div id="colKnob"></div><span class="klab" id="colLab">COLOR</span></div>
           <div class="kcell" title="가사 글자 크기 (드래그)"><div id="fsKnob"></div><span class="klab" id="fsLab">A 16</span></div>
@@ -1253,7 +1259,7 @@ function updateSyncedLyric(curSec,force){
 }
 
 function syncBoxUI(){
-  const t=list[idx],raw=t?getLyric(t.key):'',cnt=$('#syncCount'),ar=['#syncUndo','#syncM','#syncP'];
+  const t=list[idx],raw=t?getLyric(t.key):'',cnt=$('#syncCount'),ar=['#syncUndo'];
   if(!raw){
     cnt.textContent='0/0';
     ar.forEach(s=>$(s).classList.add('dis'));return;
@@ -1296,16 +1302,8 @@ function syncUndo(){
   if(was!=null)seekActive(Math.max(0,was-1.5));
   toast(h.t==null?'싱크 해제 · 이 줄부터 다시 찍으세요':'이전 값으로 복원');
 }
-function syncNudge(d){
-  const c=syncCtx();if(!c)return;const{t,L}=c,i=lastStampedIdx(L);
-  if(i<0){toast('조정할 싱크가 없어요');return;}
-  L[i].t=Math.max(0,Math.round((L[i].t+d)*100)/100);commit(t,L);
-  toast(`${L[i].text.slice(0,14)}  ${tsTxt(L[i].t)}`);
-}
 $('#lyricSyncBtn').onclick=syncStamp;
 $('#syncUndo').onclick=syncUndo;
-$('#syncM').onclick=()=>syncNudge(-.3);
-$('#syncP').onclick=()=>syncNudge(.3);
 
 function applyLyricFs(){
   document.documentElement.style.setProperty('--lyr-fs',state.lyrFs+'px');
@@ -2408,6 +2406,7 @@ function memoSet(patch){
   memoWrite();
 }
 function savePos(){
+  return; // 이어듣기 해제: 재생 위치는 저장하지 않음 (항상 처음부터)
   if(!memoKey||!memoReady)return;
   const d=activeDuration(),c=activeCurrentTime();
   if(!isFinite(d)||d<RESUME_MIN)return;
@@ -2421,12 +2420,11 @@ function restoreMemo(){
   pending=null;
   if(!m||!isFinite(d))return;
   const msg=[];let at=0;
-  if(d>=RESUME_MIN&&m.p>0&&m.p<d-10)at=m.p;
   if(!auto&&m.A!=null&&m.A<d){
     state.A=m.A;state.B=m.B!=null&&m.B<=d+0.05?Math.min(m.B,d):null;toolsUI();
     if(state.B!=null){if(at<state.A||at>=state.B)at=state.A;msg.push('저장된 구간 반복');}else msg.push('저장된 시작점');
   }
-  if(at>0){seekActive(at);needsDraw=true;if(d>=RESUME_MIN&&at===m.p)msg.unshift('이어서 재생 '+fmt(at));}
+  if(at>0){seekActive(at);needsDraw=true;}
   if(msg.length)toast(msg.join(' · '));
 }
 onMedia('loadedmetadata',restoreMemo);
@@ -2581,7 +2579,7 @@ function skip(d,flash){
 }
 $('#bPlay').onclick=togglePlay;
 $('#bPrev').onclick=prev;$('#bNext').onclick=()=>next(false);
-$('#bBack').onclick=()=>skip(-3,'#sfL');$('#bFwd').onclick=()=>skip(3,'#sfR');
+$('#bBack').onclick=()=>skip(-6,'#sfL');$('#bFwd').onclick=()=>skip(6,'#sfR');
 
 onMedia('play',()=>{syncPlayUI();errCount=0;lock();});
 onMedia('pause',()=>{syncPlayUI();unlock();});
@@ -2771,7 +2769,7 @@ if('mediaSession' in navigator){
   const set=(a,f)=>{try{navigator.mediaSession.setActionHandler(a,f);}catch(e){}};
   set('play',()=>playActive());set('pause',()=>pauseActive());set('stop',()=>pauseActive());
   set('previoustrack',prev);set('nexttrack',()=>next(false));
-  set('seekbackward',()=>skip(-3,'#sfL'));set('seekforward',()=>skip(3,'#sfR'));
+  set('seekbackward',()=>skip(-6,'#sfL'));set('seekforward',()=>skip(6,'#sfR'));
   set('seekto',d=>{if(d.seekTime!=null){seekActive(d.seekTime);needsDraw=true;}});
 }
 
@@ -2885,7 +2883,7 @@ stage.addEventListener('pointerup',e=>{
   const r=stage.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,now=performance.now();
   if(now-lastTap<320&&Math.abs(e.clientX-lastX)<70){
     clearTimeout(tapTimer);lastTap=0;
-    if(x<0.35)skip(-3,'#sfL');else if(x>0.65)skip(3,'#sfR');else toggleFS();
+    if(x<0.35)skip(-6,'#sfL');else if(x>0.65)skip(6,'#sfR');else toggleFS();
   }else{
     lastTap=now;lastX=e.clientX;clearTimeout(tapTimer);
     if(x>=0.35&&x<=0.65)tapTimer=setTimeout(togglePlay,260);
@@ -2934,7 +2932,7 @@ addEventListener('keydown',e=>{
   let hit=true;
   const pan={KeyA:[-1,0],KeyD:[1,0],KeyW:[0,-1],KeyS:[0,1]}[c];
   if(arrow){
-    if(arrow[0])skip(arrow[0]*3,arrow[0]>0?'#sfR':'#sfL');
+    if(arrow[0])skip(arrow[0]*6,arrow[0]>0?'#sfR':'#sfL');
     else nudgeVol(-arrow[1]*0.05);
   }
   else if(video&&pan)moveView(pan[0]*0.04,pan[1]*0.04);
