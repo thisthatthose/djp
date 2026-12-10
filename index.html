@@ -1489,7 +1489,7 @@ $('#lyrFileIn').addEventListener('change',async()=>{
 
 function fmt(t){if(!isFinite(t)||t<0)t=0;const s=Math.floor(t%60),m=Math.floor(t/60)%60,h=Math.floor(t/3600);
   const p=n=>String(n).padStart(2,'0');return h?`${h}:${p(m)}:${p(s)}`:`${p(m)}:${p(s)}`;}
-let tt;function toast(m){const e=$('#toast');e.textContent=m;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),2200);}
+let tt;function toast(m){const e=$('#toast');e.textContent=m;e.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>e.classList.remove('on'),Math.min(7000,Math.max(2200,String(m).length*110)));}
 function fit(cv){const dpr=Math.min(window.devicePixelRatio||1,2.5),r=cv.getBoundingClientRect();
   const w=Math.max(1,Math.round(r.width)),h=Math.max(1,Math.round(r.height));
   if(cv.width!==Math.round(w*dpr)||cv.height!==Math.round(h*dpr)){cv.width=Math.round(w*dpr);cv.height=Math.round(h*dpr);}
@@ -1668,6 +1668,21 @@ const libState={roots:[],scanning:false,n:0,linked:false};
 let scanId=0;
 const sig=(name,size)=>name.toLowerCase()+'|'+size;
 const isOn=e=>!!(e.url||e.file||e.handle);
+const rootFor=e=>{if(!HAS_FS||!e||e.url||!e.path)return null;const i=e.path.indexOf('/'),rn=i>0?e.path.slice(0,i):e.path;return libState.roots.find(r=>r.name===rn)||null;};
+const playable=e=>isOn(e)||!!rootFor(e);
+async function resolveEntry(e){
+  if(e.file)return true;
+  const r=rootFor(e);if(!r)return false;
+  let pm='prompt';
+  try{pm=await r.handle.queryPermission({mode:'read'});if(pm!=='granted')pm=await r.handle.requestPermission({mode:'read'});}catch(x){}
+  if(pm!=='granted')return false;
+  try{
+    const parts=e.path.split('/').slice(1);let d=r.handle;
+    for(const n of parts.slice(0,-1))d=await d.getDirectoryHandle(n);
+    const h=await d.getFileHandle(parts[parts.length-1]);
+    e.file=await h.getFile();e.handle=h;return true;
+  }catch(x){return false;}
+}
 const skipPath=p=>p.split('/').slice(0,-1).some(x=>SKIP_DIR.test(x));
 const tick=()=>new Promise(r=>{const c=new MessageChannel();c.port1.onmessage=()=>{c.port1.close();r();};c.port2.postMessage(0);});
 
@@ -1857,8 +1872,20 @@ async function relinkAll(){
   }
   pickFolder();
 }
+async function envNotice(){
+  if(HAS_FS)return;
+  let brave=false;try{brave=!!(navigator.brave&&await navigator.brave.isBrave());}catch(e){}
+  const msg=brave
+    ?'Brave는 폴더 기억 기능이 꺼져 있어요 · brave://flags/#file-system-access-api 를 Enabled로 바꾸거나 Chrome을 쓰세요'
+    :'이 브라우저는 폴더 기억을 지원하지 않아요 · 최신 Chrome 또는 삼성인터넷을 쓰면 재스캔 없이 바로 재생돼요';
+  EMPTY.d+='\n\n※ '+msg;renderList();
+  let seen=false;try{seen=localStorage.getItem('daijou.envnote')==='1';localStorage.setItem('daijou.envnote','1');}catch(e){}
+  if(!seen)setTimeout(()=>toast(msg),1200);
+}
 function libInit(){
   libLoad();
+  envNotice();
+  if(HAS_FS)rootsAll().then(r=>{libState.roots=r;renderList();});
   renderQuickTags();
   renderList();
 }
@@ -2019,7 +2046,7 @@ function playPin(id){
   const i=list.findIndex(t=>t.key===p.key);
   if(i>=0){loadTrack(i,true);toggleList(false);return;}
   const e=pinSource(p);
-  if(!e||!isOn(e)){pending=null;toast('파일이 연결돼 있지 않아요 · ＋ 파일 또는 ＋ 폴더로 다시 선택하세요');return;}
+  if(!e||!playable(e)){pending=null;toast('파일이 연결돼 있지 않아요 · ＋ 파일 또는 ＋ 폴더로 다시 선택하세요');return;}
   list=[mkItem(e)];idx=-1;loadTrack(0,true);toggleList(false);
 }
 function applyPending(){
@@ -2089,7 +2116,7 @@ function mkRow(r){
     const ut=src&&src.ytId?'yt':(src&&src.url?'url':'');
     const nm=nameCell(p.name,p.dir?dirTail(p.dir):'',p.key,ut);nm.append(el('span','rng',`A ${sec(p.A)} → B ${sec(p.B)}`));
     b.append(el('span','no','★'),nm);
-    if(!src||!isOn(src))li.classList.add('off');
+    if(!src||!playable(src))li.classList.add('off');
     const rm=el('button','rm','✕');rm.dataset.act='pindel';rm.dataset.id=p.id;rm.setAttribute('aria-label',p.name+' 지정 구간 삭제');
     li.append(b,rm);
   }else if(r.k==='d'){
@@ -2103,7 +2130,7 @@ function mkRow(r){
     const b=el('button','rowbtn');b.dataset.act='eplay';b.dataset.k=e.key;
     const ut=e.ytId?'yt':(e.url?'url':'');
     b.append(el('span','no',e.ytId?'▶':(e.url?'🌐':'♪')),nameCell(e.name,r.sub?(e.url?e.url:(e.dir?dirTail(e.dir):'')):'',e.key,ut),el('span','du',e.dur?fmt(e.dur):(e.ytId?'YT':(e.url?'STREAM':'--:--'))));
-    if(!isOn(e)){li.classList.add('off');b.setAttribute('aria-label',e.name+' (파일 재선택 필요)');}
+    if(!playable(e)){li.classList.add('off');b.setAttribute('aria-label',e.name+' (파일 재선택 필요)');}
     if(cur&&cur.key===e.key){li.classList.add('on');b.setAttribute('aria-current','true');}
     const tg=el('button','tgbtn','#');tg.dataset.act='tagedit';tg.dataset.k=e.key;tg.setAttribute('aria-label',e.name+' 이름 및 태그 편집');
     const rm=el('button','rm','✕');rm.dataset.act='edel';rm.dataset.k=e.key;rm.setAttribute('aria-label',e.name+' 목록에서 삭제');
@@ -2252,14 +2279,14 @@ $('#ltabs').addEventListener('keydown',e=>{
 function mkItem(e){return{e,key:e.key,url:e.url||null,ytId:e.ytId||null,file:e.file||null,name:e.name,ext:e.ext,dur:e.dur||0};}
 function playEntries(ents,start){
   const cur=ents[start];
-  if(cur&&!isOn(cur)){toast('파일을 다시 선택해 주세요');$('#dirBtn').click();return;}
-  const ok=ents.filter(isOn);
+  if(cur&&!playable(cur)){toast('파일을 다시 선택해 주세요');$('#dirBtn').click();return;}
+  const ok=ents.filter(playable);
   if(!ok.length){toast('재생하려면 ＋ 폴더 또는 ＋ 파일로 선택해 주세요');$('#dirBtn').click();return;}
   const st=Math.max(0,ok.indexOf(cur));
   list=ok.map(mkItem);idx=-1;loadTrack(st,true);toggleList(false);
 }
 function appendEntries(ents){
-  const have=new Set(list.map(t=>t.key)),add=ents.filter(e=>isOn(e)&&!have.has(e.key));
+  const have=new Set(list.map(t=>t.key)),add=ents.filter(e=>playable(e)&&!have.has(e.key));
   if(!add.length){toast(ents.some(isOn)?'이미 재생목록에 있어요':'파일을 먼저 선택해 주세요');return;}
   const first=list.length;add.forEach(e=>list.push(mkItem(e)));renderList();
   if(idx<0)loadTrack(first,true);else toast(`${add.length}개 재생목록에 추가`);
@@ -2278,7 +2305,7 @@ $('#p-list').addEventListener('click',e=>{
     case 'eplay':{
       const e=lib.get(b.dataset.k);if(!e)break;
       const at=list.findIndex(t=>t.key===e.key);
-      if(at>=0&&isOn(e)){loadTrack(at,true);toggleList(false);}
+      if(at>=0&&playable(e)){loadTrack(at,true);toggleList(false);}
       else playEntries([e],0);
       break;}
     case 'play-all':playEntries(ctxEntries(),0);break;
@@ -2438,12 +2465,21 @@ function loadTrack(n,autoplay){
   if(n<0||n>=list.length)return;
   const t=list[n],tok=++loadTok;
   if(!t.url&&!t.ytId&&!t.file&&t.e&&t.e.file)t.file=t.e.file;
-  if(!t.url&&!t.ytId&&!t.file&&!(t.e&&t.e.handle)){toast('내 기기 파일이에요 · 폴더를 다시 연결해 주세요');relinkAll();return;}
+  if(!t.url&&!t.ytId&&!t.file&&!(t.e&&t.e.handle)){
+    if(t.e&&rootFor(t.e)){
+      resolveEntry(t.e).then(ok=>{
+        if(tok!==loadTok)return;
+        if(ok){t.file=t.e.file;doLoad(n,autoplay);}
+        else toast('폴더 접근 권한이 필요해요 · 허용하거나 ↻ 스캔을 눌러 주세요');
+      });
+      return;
+    }
+    toast('내 기기 파일이에요 · 폴더를 다시 연결해 주세요');relinkAll();return;}
   if(!t.url&&t.e&&t.e.handle){
     (async()=>{const h=t.e.handle;try{return await h.getFile();}catch(e0){
         try{if((await h.requestPermission({mode:'read'}))==='granted')return await h.getFile();}catch(e1){}
         throw e0;}})().then(f=>{if(tok!==loadTok)return;t.file=f;t.e.file=f;doLoad(n,autoplay);})
-      .catch(()=>{if(tok!==loadTok)return;t.e.handle=null;if(t.file)doLoad(n,autoplay);else toast('파일을 열 수 없어요 · 폴더를 다시 선택하세요');});
+      .catch(async()=>{if(tok!==loadTok)return;t.e.handle=null;t.e.file=null;if(await resolveEntry(t.e)){if(tok!==loadTok)return;t.file=t.e.file;doLoad(n,autoplay);}else if(t.file)doLoad(n,autoplay);else toast('파일을 열 수 없어요 · 폴더를 다시 선택하세요');});
     return;
   }
   doLoad(n,autoplay);
