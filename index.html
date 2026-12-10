@@ -493,7 +493,7 @@ input[type=number]:focus{outline:none;border-color:var(--amber)}
 .item{display:flex;align-items:center;border-bottom:1px solid #181b21;min-height:52px}
 .item .rowbtn{flex:1;min-width:0;display:flex;align-items:center;gap:10px;min-height:inherit;padding:6px 4px 6px 10px;text-align:left;color:inherit}
 .item .rowbtn:active{background:#ffffff08}
-.item.lp-hold{background-image:linear-gradient(90deg,var(--cyan-dim),var(--cyan-dim));background-repeat:no-repeat;background-size:0% 100%;animation:lpfill 2s linear forwards}
+.item.lp-hold{background-image:linear-gradient(90deg,var(--cyan-dim),var(--cyan-dim));background-repeat:no-repeat;background-size:0% 100%;animation:lpfill 1s linear forwards}
 @keyframes lpfill{to{background-size:100% 100%}}
 .item .rowbtn{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
 .item .nm{flex:1;min-width:0;font-size:14px}
@@ -1496,10 +1496,13 @@ function fit(cv){const dpr=Math.min(window.devicePixelRatio||1,2.5),r=cv.getBoun
   const c=cv.getContext('2d');c.setTransform(dpr,0,0,dpr,0,0);return{c,w,h};}
 
 let ac=null,graph=null;
-function getAC(){if(!ac){const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;try{ac=new C({latencyHint:'playback'});}catch(e){ac=new C();}}return ac;}
+function getAC(){if(!ac){const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;try{ac=new C({latencyHint:'playback'});}catch(e){ac=new C();}
+    try{ac.onstatechange=()=>{if(ac.state!=='running'&&ac.state!=='closed'&&!isYtTrack()&&media&&!media.paused&&!media.ended)ac.resume().catch(()=>{});};}catch(e){}}
+  return ac;}
 function initGraph(){
   if(corsBypass||isYtTrack())return false;
   if(graph)return true;const c=getAC();if(!c)return false;
+  if(document.hidden&&c.state!=='running')return false;
   try{
     const src=c.createMediaElementSource(media),master=c.createGain(),split=c.createChannelSplitter(2);
     const aL=c.createAnalyser(),aR=c.createAnalyser();
@@ -2321,9 +2324,9 @@ $('#p-list').addEventListener('click',e=>{
   }
 });
 
-/* 라이브러리 곡 2초 길게 누르기 → 재생목록에 추가 */
+/* 라이브러리 곡 1초 길게 누르기 → 재생목록에 추가 */
 (function(){
-  const HOLD=2000,MOVE=10;
+  const HOLD=1000,MOVE=10;
   let tmr=null,sx=0,sy=0,row=null,swallow=false;
   const host=$('#p-list');
   const stop=()=>{clearTimeout(tmr);tmr=null;if(row){row.classList.remove('lp-hold');row=null;}};
@@ -2528,6 +2531,7 @@ function swapMedia(){
 }
 function syncPlayUI(){
   const pl=!activePaused();
+  try{if('mediaSession' in navigator)navigator.mediaSession.playbackState=pl?'playing':'paused';}catch(e){}
   $('#transport').classList.toggle('playing',pl);
   $('#infoBar').classList.toggle('spinning',pl);
   $('.mp').classList.toggle('playing',pl);
@@ -2609,7 +2613,7 @@ onMedia('loadedmetadata',()=>{
     const c=document.querySelector(`#list li[data-i="${idx}"] .du`);
     if(c)c.textContent=finiteDur?fmt(finiteDur):(t.url?'LIVE':'--:--');
     updateInfo();
-    if(t.file)buildWave(t.file);
+    if(t.file&&!document.hidden)buildWave(t.file);
   }
   applyPitchLock();needsDraw=true;
 });
@@ -2756,7 +2760,7 @@ $('#renCopy').onclick=saveCopy;
 $('#renIn').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing)applyRename();else if(e.key==='Escape')closeRename();});
 $('#renTagIn').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.isComposing)applyRename();else if(e.key==='Escape')closeRename();});
 $('#ren').addEventListener('click',e=>{if(e.target.id==='ren')closeRename();});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)queueDur();});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){queueDur();const t=list[idx];if(t&&t.file&&!peaks&&!isYtTrack())try{buildWave(t.file);}catch(e){}}});
 
 function setSession(){
   if(!('mediaSession' in navigator))return;
@@ -2765,7 +2769,7 @@ function setSession(){
 }
 if('mediaSession' in navigator){
   const set=(a,f)=>{try{navigator.mediaSession.setActionHandler(a,f);}catch(e){}};
-  set('play',()=>playActive());set('pause',()=>pauseActive());
+  set('play',()=>playActive());set('pause',()=>pauseActive());set('stop',()=>pauseActive());
   set('previoustrack',prev);set('nexttrack',()=>next(false));
   set('seekbackward',()=>skip(-3,'#sfL'));set('seekforward',()=>skip(3,'#sfR'));
   set('seekto',d=>{if(d.seekTime!=null){seekActive(d.seekTime);needsDraw=true;}});
