@@ -293,6 +293,9 @@ canvas{display:block}
 }
 .mod.locked .mbody{pointer-events:none}
 .mod.locked .knob{--kcol:#b3304d!important}
+/* 파트 전원이 꺼지면 노브 불빛도 꺼짐 (잠금보다 우선) */
+.mod:has(> .mtab:not(.on):not(.iidx-on)) .knob{--kcol:#3b414d!important}
+.mod:has(> .mtab:not(.on):not(.iidx-on)) .knob .cap::after{box-shadow:none}
 
 .mbody{flex:1 1 0;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:var(--gap)}
 .mbody.row{flex-direction:row;align-items:center;justify-content:space-between;min-height:calc(var(--u) + 6px);gap:var(--gap)}
