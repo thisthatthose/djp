@@ -273,7 +273,7 @@ canvas{display:block}
   flex:none;transition:background .12s ease,box-shadow .12s ease,border-color .12s ease;
 }
 .mtab.on,.mtab.iidx-on{
-  color:#8eeeff;
+  color:var(--dim);
   background:transparent;
   border-color:transparent;
   box-shadow:none;
@@ -727,8 +727,10 @@ body.vid .stage.active{flex:1 1 0;height:auto;min-height:130px;max-height:none;a
   background:rgba(255,255,255,.02);
   border:1px solid var(--line);
 }
-.transport .tbtn.seek svg{width:8px;height:14px;fill:none;stroke:var(--cyan);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
-.transport .tbtn.seek b{font:700 clamp(12px,3.4vw,13.5px)/1 var(--lcd);color:var(--txt);letter-spacing:0}
+.transport .tbtn.seek svg{width:10px;height:17px;fill:none;stroke:var(--silk);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.transport .tbtn.seek b{display:none}
+/* 전원·LOOP 버튼 글자색은 상태와 상관없이 기본색 유지, LED만 변화 */
+.transport #bLoop.on,.transport #bLoop.iidx-on{color:var(--silk);text-shadow:none}
 .transport .tbtn.seek:active{
   background:rgba(255,255,255,.08);
   border-color:var(--line);
@@ -768,7 +770,7 @@ body.vid .stage.active{flex:1 1 0;height:auto;min-height:130px;max-height:none;a
 <body>
 <div id="app">
   <header class="top">
-    <div class="brand"><i class="dot"></i>DAIJOU PLAYER<span>RACK CONSOLE · AV-12</span></div>
+    <div class="brand"><i class="dot"></i>DAIJOU<span>RACK CONSOLE · AV-12</span></div>
     <div class="top-r">
       <button class="btn open" id="installBtn" hidden>＋ 설치</button>
       <button class="btn" id="listBtn" aria-expanded="false" aria-controls="p-list">☰ LIBRARY <b id="cnt">0</b></button>
@@ -829,9 +831,9 @@ body.vid .stage.active{flex:1 1 0;height:auto;min-height:130px;max-height:none;a
         <div class="mbody row roomy">
           <button class="btn tloop" id="bLoop" aria-label="재생목록 반복"><i class="led"></i><span id="loopTxt">LOOP</span></button>
           <button class="tbtn" id="bPrev" aria-label="이전"><svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zM9.5 12 18 6v12z"/></svg></button>
-          <button class="tbtn seek" id="bBack" aria-label="6초 뒤로"><svg viewBox="0 0 12 20" aria-hidden="true"><path d="M10 3 3 10l7 7"/></svg><b>6</b></button>
+          <button class="tbtn seek" id="bBack" aria-label="6초 뒤로"><svg viewBox="0 0 12 20" aria-hidden="true"><path d="M10 3 3 10l7 7"/></svg></button>
           <button class="tbtn play" id="bPlay" aria-label="재생/일시정지"><svg class="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg><svg class="i-pause" viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg></button>
-          <button class="tbtn seek" id="bFwd" aria-label="6초 앞으로"><b>6</b><svg viewBox="0 0 12 20" aria-hidden="true"><path d="m2 3 7 7-7 7"/></svg></button>
+          <button class="tbtn seek" id="bFwd" aria-label="6초 앞으로"><svg viewBox="0 0 12 20" aria-hidden="true"><path d="m2 3 7 7-7 7"/></svg></button>
           <button class="tbtn" id="bNext" aria-label="다음"><svg viewBox="0 0 24 24"><path d="M16 6h2v12h-2zM6 18V6l8.5 6z"/></svg></button>
           <div class="kcell" id="volCell" title="음량 (드래그 · 탭/클릭 음소거 · 더블탭 초기화)"><div id="volKnob"></div><span class="klab" id="volLab">VOL</span></div>
         </div>
