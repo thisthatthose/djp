@@ -2368,26 +2368,38 @@ function renderList(){
   const ul=$('#list'),empty=$('#nolist');
   ul.textContent='';
 
-  if(ltab==='d'&&!fpath){
-    const dirs=new Set(),files=[];
+  const searching=!!(($('#q').value||'').trim()||selectedTags.size);
+  if(ltab==='d'&&!searching){
+    // 현재 폴더(fpath)의 바로 아래 하위 폴더 + 이 폴더에 직접 들어있는 곡만 표시
+    const pre=fpath?fpath+'/':'';
+    const dirs=new Map(),files=[];
     for(const e of lib.values()){
       if(e.url)continue;
-      const parts=e.path.split('/');
-      if(parts.length>1)dirs.add(parts[0]);
+      if(pre&&!e.path.startsWith(pre))continue;
+      const rest=e.path.slice(pre.length);
+      const j=rest.indexOf('/');
+      if(j>0){const d=rest.slice(0,j);dirs.set(d,(dirs.get(d)||0)+1);}
       else files.push(e);
     }
-    const dArr=[...dirs].sort((a,b)=>col.compare(a,b));
-    const fArr=files.filter(matchesFilter).sort((a,b)=>col.compare(a.name,b.name));
+    const dArr=[...dirs.keys()].sort((a,b)=>col.compare(a,b));
+    const fArr=files.sort((a,b)=>col.compare(a.name,b.name));
     if(!dArr.length&&!fArr.length){empty.textContent=EMPTY.d;empty.style.display='block';return;}
     empty.style.display='none';
     dArr.forEach(d=>{
       const li=el('li','item dir');
       const rb=el('button','rowbtn');rb.type='button';
-      rb.append(el('span','no','DIR'),el('span','nm',d));
-      rb.onclick=()=>{fpath=d;renderList();};
+      rb.append(el('span','no','DIR'),el('span','nm',d),el('span','du',dirs.get(d)+'곡'));
+      rb.onclick=()=>{fpath=pre+d;renderList();$('#list').scrollTop=0;};
       li.append(rb);ul.append(li);
     });
-    fArr.forEach((e,i)=>ul.append(makeItemRow(e,i,fArr)));
+    const slice=fArr.slice(0,renderLimit);
+    slice.forEach((e,i)=>ul.append(makeItemRow(e,i,fArr)));
+    if(fArr.length>slice.length){
+      const more=el('li','item more');
+      const mb=el('button','btn',`더 보기 (${fArr.length-slice.length}개 남음)`);
+      mb.onclick=()=>{renderLimit+=120;renderList();};
+      more.append(mb);ul.append(more);
+    }
     return;
   }
 
