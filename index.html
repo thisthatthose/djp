@@ -671,9 +671,18 @@ body.vid .stage.active{flex:1 1 0;height:auto;min-height:130px;max-height:none;a
 .srow #q{flex:1;min-width:0;width:auto}
 #tagBtn{height:36px;flex:none;min-width:78px;font:700 11px var(--lcd)}
 #tagBtn.sel{color:var(--cyan);border-color:var(--line)}
-.tagdrop{position:absolute;right:0;left:auto;top:40px;width:min(240px,100%);max-height:min(320px,48dvh);overflow-y:auto;z-index:5;display:flex;flex-direction:column;gap:4px;padding:6px;border-radius:3px;background:var(--panel);border:1px solid var(--line)}
+.tagdrop{position:absolute;right:0;left:auto;top:40px;width:min(240px,100%);max-height:min(360px,52dvh);overflow:hidden;z-index:5;display:flex;flex-direction:column;gap:4px;padding:6px;border-radius:3px;background:var(--panel);border:1px solid var(--line)}
 .tagdrop[hidden],.holddrop[hidden]{display:none}
-#tagClear{flex:none}
+#tagDropList{flex:1 1 auto;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:4px}
+.tagfoot{flex:none;display:flex;gap:6px}
+.tagfoot .btn{flex:1;height:34px}
+.tagadd{flex:none;display:flex;gap:6px}
+.tagadd input{flex:1;min-width:0;height:34px;padding:0 10px;border-radius:3px;border:1px solid var(--line);background:var(--well);color:var(--txt);font-size:13px;user-select:text;-webkit-user-select:text}
+.tagadd input:focus{outline:none;border-color:var(--line)}
+.tagadd .btn{width:44px;height:34px;font-size:16px;padding:0}
+.tagadd[hidden]{display:none}
+#tagEdit.on{color:var(--amber)}
+#tagClear{flex:1}
 #tagClear:disabled{opacity:.35}
 .topt{display:flex;align-items:center;gap:4px;flex:none}
 .topt-b{flex:1;min-width:0;display:flex;align-items:center;gap:9px;height:36px;padding:0 8px;border-radius:3px;text-align:left;font-weight:600;overflow:hidden;white-space:nowrap}
@@ -690,6 +699,7 @@ body.vid .stage.active{flex:1 1 0;height:auto;min-height:130px;max-height:none;a
 #hold .acts{margin-top:2px}
 #hold .acts .btn{height:40px;font-size:11.5px}
 #hold .acts #holdAdd{flex:1.6}
+#hold .acts #holdClose{flex:1}
 #holdPlus{width:44px;height:40px;font-size:16px}
 
 /* 트랜스포트: 터치 버튼 + 고휘도 LED 인디케이터 (테두리 색상 변화 없음) */
@@ -879,7 +889,14 @@ body.stage-on .nb{display:none}
         <button class="btn" id="tagBtn" aria-expanded="false" aria-controls="tagDrop">태그 ▾</button>
         <div class="tagdrop" id="tagDrop" hidden>
           <div id="tagDropList"></div>
-          <button class="btn" id="tagClear">선택 해제</button>
+          <div class="tagadd" id="tagAddRow" hidden>
+            <input type="text" id="tagNewIn" placeholder="새 태그 이름" maxlength="20" autocomplete="off" enterkeyhint="done" aria-label="새 태그 이름">
+            <button class="btn" id="tagNewBtn" aria-label="태그 등록">＋</button>
+          </div>
+          <div class="tagfoot">
+            <button class="btn" id="tagEdit" aria-pressed="false">수정</button>
+            <button class="btn" id="tagClear">선택 해제</button>
+          </div>
         </div>
       </div>
       <div class="subbar" id="subbar"></div>
@@ -947,7 +964,7 @@ body.stage-on .nb{display:none}
     <button class="btn" id="holdTagBtn" aria-expanded="false" aria-controls="holdDrop">태그 선택 ▾</button>
     <div class="holddrop" id="holdDrop" hidden></div>
     <div class="fld"><input type="text" id="holdNew" placeholder="새 태그" maxlength="20" autocomplete="off" enterkeyhint="done" aria-label="새 태그 이름"><button class="btn" id="holdPlus" aria-label="태그 만들기">＋</button></div>
-    <div class="acts"><button class="btn" id="holdClose">닫기</button><button class="btn open" id="holdAdd">＋ 재생목록 추가</button></div>
+    <div class="acts"><button class="btn open" id="holdAdd">＋ 재생목록 추가</button><button class="btn" id="holdClose">닫기</button></div>
   </div>
 </div>
 
@@ -1206,7 +1223,38 @@ const LYRIC_KEY='daijou.lyrics.v1';
 let lyricsMap={}, activeLyricIdx=-1, syncCursor=-1, syncFlashT=null, lyrRows=[], lyrEls=[], lyrL=[], syncHist=[], syncEngaged=false, lyrBrowse=-1, lyrBrowseT=null;
 try{lyricsMap=JSON.parse(localStorage.getItem(LYRIC_KEY)||'{}')||{};}catch(e){lyricsMap={};}
 function lyricsSave(){try{localStorage.setItem(LYRIC_KEY,JSON.stringify(lyricsMap));}catch(e){toast('저장 공간이 부족해요');}}
-const getLyric=key=>key&&typeof lyricsMap[key]==='string'?lyricsMap[key]:'';
+(function migrateLyrics(){
+  try{
+    let changed=false;
+    for(let i=0;i<localStorage.length;i++){
+      const k=localStorage.key(i);
+      if(!k||k===LYRIC_KEY||!/lyric/i.test(k))continue;
+      let o;try{o=JSON.parse(localStorage.getItem(k));}catch(e){continue;}
+      if(!o||typeof o!=='object'||Array.isArray(o))continue;
+      for(const kk of Object.keys(o)){
+        const v=o[kk];
+        const txt=typeof v==='string'?v:(v&&typeof v.text==='string'?v.text:(v&&typeof v.lyrics==='string'?v.lyrics:''));
+        if(txt&&typeof lyricsMap[kk]!=='string'){lyricsMap[kk]=txt;changed=true;}
+      }
+    }
+    if(changed)localStorage.setItem(LYRIC_KEY,JSON.stringify(lyricsMap));
+  }catch(e){}
+})();
+function getLyric(key){
+  if(!key)return '';
+  if(typeof lyricsMap[key]==='string')return lyricsMap[key];
+  try{
+    const e=lib.get(key);
+    if(e){
+      const base=(e.path||'').slice((e.path||'').lastIndexOf('/')+1);
+      const cands=[base+'|'+e.size,base.toLowerCase()+'|'+e.size,e.name+'|'+e.size,base,e.name];
+      for(const c of cands){
+        if(typeof lyricsMap[c]==='string'&&lyricsMap[c]){lyricsMap[key]=lyricsMap[c];lyricsSave();return lyricsMap[key];}
+      }
+    }
+  }catch(err){}
+  return '';
+}
 function setLyric(key,text){
   if(!key)return;
   const clean=String(text||'').replace(/\r/g,'').trim();
@@ -2022,7 +2070,7 @@ function deleteTag(tg){
   toast(`'${tg}' 태그를 삭제했어요`);
 }
 
-let selectedTags=new Set(), tagDropOpen=false;
+let selectedTags=new Set(), tagDropOpen=false, tagEditMode=false;
 function renderQuickTags(){
   const box=$('#tagQuick');if(!box)return;
   box.querySelectorAll('.tchip').forEach(n=>n.remove());
@@ -2043,7 +2091,7 @@ function renderTagDrop(){
   const host=$('#tagDropList');if(!host)return;
   host.textContent='';
   const tags=allTags();
-  if(!tags.length){host.append(el('div','topt-empty','등록된 태그가 없어요'));return;}
+  if(!tags.length){host.append(el('div','topt-empty',tagEditMode?'아래에서 태그를 등록해 보세요':'등록된 태그가 없어요'));return;}
   tags.forEach(tg=>{
     const row=el('div','topt');
     const on=selectedTags.has(tg);
@@ -2054,10 +2102,15 @@ function renderTagDrop(){
       if(selectedTags.has(tg))selectedTags.delete(tg);else selectedTags.add(tg);
       syncTagBtn();renderTagDrop();renderList();
     };
-    const x=el('button','topt-x','×');
-    x.type='button';x.title='태그 삭제';
-    x.onclick=e=>{e.stopPropagation();deleteTag(tg);};
-    row.append(b,x);host.append(row);
+    row.append(b);
+    if(tagEditMode){
+      b.onclick=null;b.classList.remove('on');
+      const x=el('button','topt-x','×');
+      x.type='button';x.title='태그 삭제';x.setAttribute('aria-label',`'${tg}' 태그 삭제`);
+      x.onclick=e=>{e.stopPropagation();if(confirm(`'${tg}' 태그를 삭제할까요?\n모든 곡에서 이 태그가 제거돼요.`))deleteTag(tg);};
+      row.append(x);
+    }
+    host.append(row);
   });
 }
 function syncTagBtn(){
@@ -2065,12 +2118,36 @@ function syncTagBtn(){
   const n=selectedTags.size;
   b.textContent=n?`태그 (${n}) ▾`:'태그 ▾';
   b.classList.toggle('sel',n>0);
-  $('#tagClear').disabled=!n;
+  $('#tagClear').disabled=!n||tagEditMode;
 }
+function setTagEdit(on){
+  tagEditMode=!!on;
+  $('#tagEdit').textContent=tagEditMode?'완료':'수정';
+  $('#tagEdit').classList.toggle('on',tagEditMode);
+  $('#tagEdit').setAttribute('aria-pressed',String(tagEditMode));
+  $('#tagAddRow').hidden=!tagEditMode;
+  $('#tagClear').disabled=tagEditMode||!selectedTags.size;
+  renderTagDrop();
+  if(tagEditMode)$('#tagNewIn').focus();
+}
+function tagRegister(){
+  const inp=$('#tagNewIn');
+  const tg=inp.value.replace(/[,，]/g,' ').trim().replace(/\s+/g,' ').slice(0,20);
+  if(!tg)return;
+  if(allTags().includes(tg)){toast('이미 있는 태그예요');inp.select();return;}
+  addTag(tg);inp.value='';
+  renderTagDrop();renderQuickTags();
+  toast(`'${tg}' 태그를 등록했어요`);
+  inp.focus();
+}
+$('#tagEdit').onclick=()=>setTagEdit(!tagEditMode);
+$('#tagNewBtn').onclick=tagRegister;
+$('#tagNewIn').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();tagRegister();}});
 $('#tagBtn').onclick=()=>{
   tagDropOpen=!tagDropOpen;
   $('#tagDrop').hidden=!tagDropOpen;
   $('#tagBtn').setAttribute('aria-expanded',tagDropOpen);
+  if(!tagDropOpen&&tagEditMode)setTagEdit(false);
   if(tagDropOpen)renderTagDrop();
 };
 $('#tagClear').onclick=()=>{
@@ -2079,6 +2156,7 @@ $('#tagClear').onclick=()=>{
 document.addEventListener('click',e=>{
   if(tagDropOpen&&!e.target.closest('.srow')){
     tagDropOpen=false;$('#tagDrop').hidden=true;$('#tagBtn').setAttribute('aria-expanded','false');
+    if(tagEditMode)setTagEdit(false);
   }
 });
 
