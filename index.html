@@ -344,7 +344,7 @@ canvas{display:block}
 }
 .spd-readout.off{color:#4a5560;text-shadow:none}
 .spdbox .mbody.row{justify-content:flex-start;gap:calc(var(--gap)*1.5)}
-.spdbox .spd-readout{align-self:flex-start;margin-top:0;height:calc(var(--u) - 4px)}
+.spdbox .spd-readout{align-self:center;margin-top:0;height:max(20px,calc(var(--u)*.6))}
 .spdbox .sq{font-size:14px}
 
 /* 구간 설정 입력 인디케이터: 검정 배경 + 고휘도 LED 폰트, 버튼 테두리 색 변화 없음 */
@@ -807,8 +807,8 @@ body.stage-on .nb{display:none}
       <div class="mod spdbox" id="spdBox">
         <button class="mtab" id="spdOnBtn" aria-pressed="true" title="배속 모드 ON/OFF"><i class="led"></i>SPEED</button>
         <div class="mbody row">
-          <div class="kcell" title="배속 조절 (드래그 · 더블탭 1.00배)"><div id="spdKnob"></div><span class="klab">TEMPO</span></div>
           <div class="spd-readout" id="spdVal">×1.00</div>
+          <div class="kcell" title="배속 조절 (드래그 · 더블탭 1.00배)"><div id="spdKnob"></div><span class="klab">TEMPO</span></div>
         </div>
       </div>
 
@@ -2969,23 +2969,40 @@ $('#installBtn').onclick=async()=>{
 };
 if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js').catch(()=>{});}
 
-/* 뒤로가기: 열린 창/라이브러리는 한 단계씩 닫고, 메인 화면에서는 브라우저 기본 동작(홈으로 나가기, 탭은 유지)에 맡김 */
-let bkPopping=false;
+/* 뒤로가기: 열린 창/라이브러리는 한 단계씩 닫고, 메인 화면에서는 페이지를 떠나지 않게 막음(재생 유지) */
+let bkPopping=false,bkProg=false,bkNeedGesture=true,bkExitArm=0,bkHintAt=0;
 const BK_PANELS=['ren','lyrModal','hold'];
-function bkPush(tag){try{if(!(history.state&&history.state.dj===tag))history.pushState({dj:tag},'');}catch(e){}}
-function bkBack(tag){try{if(!bkPopping&&history.state&&history.state.dj===tag)history.back();}catch(e){}}
+const bkN=()=>{try{return (history.state&&history.state.n)||0;}catch(e){return 0;}};
+function bkPush(tag){try{if(!(history.state&&history.state.dj===tag))history.pushState({dj:tag,n:bkN()+1},'');}catch(e){}}
+function bkBack(tag){try{if(!bkPopping&&history.state&&history.state.dj===tag){bkProg=true;history.back();}}catch(e){}}
+try{if(!(history.state&&history.state.dj))history.replaceState({dj:'base',n:0},'');}catch(e){}
+bkPush('guard');
+/* 일부 브라우저는 터치 없이 쌓은 기록을 뒤로가기에서 건너뛰므로, 첫 터치 때 한 번 더 쌓아 둠 */
+['pointerdown','touchend','keydown'].forEach(t=>addEventListener(t,()=>{if(bkNeedGesture){bkNeedGesture=false;bkPush('guard-g');}},{capture:true,passive:true}));
 BK_PANELS.forEach(id=>{
   const n=$('#'+id);if(!n)return;
   new MutationObserver(()=>{n.classList.contains('show')?bkPush('modal'):bkBack('modal');}).observe(n,{attributes:true,attributeFilter:['class']});
 });
 addEventListener('popstate',()=>{
+  if(bkProg){bkProg=false;return;}
   bkPopping=true;
+  let handled=false;
   try{
-    if($('#ren').classList.contains('show'))closeRename();
-    else if($('#lyrModal').classList.contains('show'))closeLyricModal();
-    else if($('#hold').classList.contains('show'))closeHold();
-    else if(listOpen)toggleList(false);
+    if($('#ren').classList.contains('show')){closeRename();handled=true;}
+    else if($('#lyrModal').classList.contains('show')){closeLyricModal();handled=true;}
+    else if($('#hold').classList.contains('show')){closeHold();handled=true;}
+    else if(listOpen){toggleList(false);handled=true;}
   }finally{bkPopping=false;}
+  if(handled){if(history.state&&history.state.dj==='base'){bkPush('guard');bkNeedGesture=true;}return;}
+  /* 메인 화면에서 뒤로가기 */
+  const playing=!!list.length&&idx>=0&&!activePaused();
+  if(!playing&&Date.now()-bkExitArm<2200){try{history.go(-(bkN()+1));}catch(e){}return;}
+  if(history.state&&history.state.dj==='base'){bkPush('guard');bkNeedGesture=true;}
+  if(playing){
+    if(Date.now()-bkHintAt>4000){bkHintAt=Date.now();toast('재생 중이에요 · 홈 버튼으로 나가면 백그라운드에서 계속 재생돼요');}
+  }else{
+    bkExitArm=Date.now();toast('뒤로가기를 한 번 더 누르면 종료돼요');
+  }
 });
 
 /* 백그라운드 재생: 잠금화면·알림 컨트롤 (Media Session) */
