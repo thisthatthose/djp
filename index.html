@@ -2255,7 +2255,7 @@ function renderSubbar(){
 let renderLimit=120;
 function renderList(){
   renderBanner();renderSubbar();
-  $('#ltabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===ltab?'true':'false'));
+  document.querySelectorAll('#ltabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===ltab?'true':'false'));
   $('#tab-q .n').textContent=pl.length?`(${pl.length})`:'';
   $('#tab-u .n').textContent=urlItems.length?`(${urlItems.length})`:'';
   const abN=Object.keys(abMap).length;
