@@ -338,12 +338,13 @@ canvas{display:block}
   border:1px solid var(--line);
   box-shadow:inset 0 1px 4px rgba(0,0,0,.9);
   display:inline-flex;align-items:center;justify-content:center;
-  font:700 12.5px var(--lcd);color:#7cf0ff;letter-spacing:.02em;
-  text-shadow:0 0 8px rgba(0,210,255,.85),0 0 18px rgba(0,210,255,.35);
-  transition:color .15s,text-shadow .15s;
+  font:700 10.5px/1 var(--lcd);color:#9af4ff;letter-spacing:0;
+  text-shadow:none;-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums;
+  transition:color .15s;
 }
-.spd-readout.off{color:#3a444d;text-shadow:none}
-.spdbox .btn.wb{padding:0 4px}
+.spd-readout.off{color:#4a5560;text-shadow:none}
+.spdbox .mbody.row{justify-content:flex-start;gap:calc(var(--gap)*1.5)}
+.spdbox .spd-readout{align-self:flex-start;margin-top:0;height:calc(var(--u) - 4px)}
 .spdbox .sq{font-size:14px}
 
 /* 구간 설정 입력 인디케이터: 검정 배경 + 고휘도 LED 폰트, 버튼 테두리 색 변화 없음 */
@@ -353,16 +354,16 @@ canvas{display:block}
   border:1px solid var(--line);
   background:#050608;
   box-shadow:inset 0 1px 4px rgba(0,0,0,.9);
-  text-align:center;color:#8effbe;font:700 12.5px var(--lcd);letter-spacing:.01em;padding:0 2px;
-  text-shadow:0 0 8px rgba(44,230,123,.75);
+  text-align:center;color:#a6ffcb;font:700 10.5px/1 var(--lcd);letter-spacing:0;padding:0 2px;
+  text-shadow:none;-webkit-font-smoothing:antialiased;font-variant-numeric:tabular-nums;
 }
-.abcell input[type=number]::placeholder{color:#2b4737;font:600 10.5px var(--lcd);letter-spacing:0;text-shadow:none}
+.abcell input[type=number]::placeholder{color:#3d6650;font:600 9px var(--lcd);letter-spacing:0;text-shadow:none}
 .abcell input[type=number]:focus{border-color:var(--line)}
 .abcell.on input[type=number]{
   background:#050608;
   border-color:var(--line);
-  color:#b9ffd6;
-  text-shadow:0 0 10px rgba(44,230,123,.95),0 0 20px rgba(44,230,123,.4);
+  color:#c8ffde;
+  text-shadow:none;
 }
 .abrow .setbtn{font-weight:700;color:var(--silk)}
 .abrow #setA,.abrow #setB{color:var(--silk);font-size:11.5px}
@@ -650,7 +651,7 @@ body.vid .stage.active{flex:1 1 0;height:auto;min-height:130px;max-height:none;a
 :root{--u:clamp(33px,10vw,44px);--gap:6px;--fs:clamp(9px,2.4vw,10.5px);--pad:14px;--bgap:7px}
 @media (max-height:700px) and (orientation:portrait){:root{--u:clamp(31px,9.4vw,38px);--bgap:6px}}
 @media (min-width:600px) and (orientation:portrait){:root{--u:clamp(44px,7.2vw,56px);--gap:8px;--bgap:10px;--fs:11.5px;--pad:18px}
-  .spd-readout{font-size:14.5px}.abcell input[type=number]{font-size:16px}}
+  .spd-readout{font-size:12px}.abcell input[type=number]{font-size:12px}}
 @media (min-width:820px) and (orientation:landscape),(orientation:landscape) and (max-height:520px){
   :root{--u:clamp(32px,min(4.1vw,8.4vh),50px);--gap:6px;--bgap:7px;--fs:clamp(9px,1.1vw,11px);--pad:16px}
 }
@@ -670,7 +671,7 @@ body.vid .stage.active{flex:1 1 0;height:auto;min-height:130px;max-height:none;a
 .srow #q{flex:1;min-width:0;width:auto}
 #tagBtn{height:36px;flex:none;min-width:78px;font:700 11px var(--lcd)}
 #tagBtn.sel{color:var(--cyan);border-color:var(--line)}
-.tagdrop{position:absolute;left:0;top:40px;width:min(240px,100%);max-height:min(320px,48dvh);overflow-y:auto;z-index:5;display:flex;flex-direction:column;gap:4px;padding:6px;border-radius:3px;background:var(--panel);border:1px solid var(--line)}
+.tagdrop{position:absolute;right:0;left:auto;top:40px;width:min(240px,100%);max-height:min(320px,48dvh);overflow-y:auto;z-index:5;display:flex;flex-direction:column;gap:4px;padding:6px;border-radius:3px;background:var(--panel);border:1px solid var(--line)}
 .tagdrop[hidden],.holddrop[hidden]{display:none}
 #tagClear{flex:none}
 #tagClear:disabled{opacity:.35}
@@ -686,6 +687,9 @@ body.vid .stage.active{flex:1 1 0;height:auto;min-height:130px;max-height:none;a
 #hold .card>.btn{height:40px;flex:none;font-size:11.5px;max-width:100%;overflow:hidden;justify-content:center}
 .holddrop{max-height:32dvh;min-height:0;overflow-y:auto;border:1px solid var(--line);border-radius:3px;background:var(--well);padding:4px}
 #holdNew{flex:1;min-width:0}
+#hold .acts{margin-top:2px}
+#hold .acts .btn{height:40px;font-size:11.5px}
+#hold .acts #holdAdd{flex:1.6}
 #holdPlus{width:44px;height:40px;font-size:16px}
 
 /* 트랜스포트: 터치 버튼 + 고휘도 LED 인디케이터 (테두리 색상 변화 없음) */
@@ -795,7 +799,6 @@ body.stage-on .nb{display:none}
         <div class="mbody row">
           <div class="kcell" title="배속 조절 (드래그 · 더블탭 1.00배)"><div id="spdKnob"></div><span class="klab">TEMPO</span></div>
           <div class="spd-readout" id="spdVal">×1.00</div>
-          <button class="btn wb on" id="pitchBtn" title="피치 유지 (배속해도 음정 그대로)"><i class="led"></i>PITCH</button>
         </div>
       </div>
 
@@ -872,8 +875,8 @@ body.stage-on .nb{display:none}
       </div>
 
       <div class="srow">
+                <input type="search" id="q" placeholder="곡/영상 이름 · URL · 태그 · 폴더 검색" aria-label="목록 검색" autocomplete="off" enterkeyhint="search">
         <button class="btn" id="tagBtn" aria-expanded="false" aria-controls="tagDrop">태그 ▾</button>
-        <input type="search" id="q" placeholder="곡/영상 이름 · URL · 태그 · 폴더 검색" aria-label="목록 검색" autocomplete="off" enterkeyhint="search">
         <div class="tagdrop" id="tagDrop" hidden>
           <div id="tagDropList"></div>
           <button class="btn" id="tagClear">선택 해제</button>
@@ -941,11 +944,10 @@ body.stage-on .nb{display:none}
 <div class="modal" id="hold" role="dialog" aria-modal="true" aria-label="곡 메뉴">
   <div class="card">
     <b id="holdName"></b>
-    <button class="btn open" id="holdAdd">＋ 재생목록 추가</button>
     <button class="btn" id="holdTagBtn" aria-expanded="false" aria-controls="holdDrop">태그 선택 ▾</button>
     <div class="holddrop" id="holdDrop" hidden></div>
     <div class="fld"><input type="text" id="holdNew" placeholder="새 태그" maxlength="20" autocomplete="off" enterkeyhint="done" aria-label="새 태그 이름"><button class="btn" id="holdPlus" aria-label="태그 만들기">＋</button></div>
-    <div class="acts"><button class="btn" id="holdClose">닫기</button></div>
+    <div class="acts"><button class="btn" id="holdClose">닫기</button><button class="btn open" id="holdAdd">＋ 재생목록 추가</button></div>
   </div>
 </div>
 
@@ -989,7 +991,6 @@ const SKEY='daijou.player.v5';
   if(typeof o.vol==='number')state.vol=clamp(o.vol,0,1);
   if(typeof o.speed==='number')state.speed=clamp(o.speed,0.5,2);
   if(typeof o.speedOn==='boolean')state.speedOn=o.speedOn;
-  if(typeof o.pitchLock==='boolean')state.pitchLock=o.pitchLock;
   if(['off','all','one'].includes(o.loop))state.loop=o.loop;
   if(typeof o.vfold==='boolean')state.vfold=o.vfold;
   if(typeof o.lyrColorIdx==='number')state.lyrColorIdx=clamp(Math.floor(o.lyrColorIdx),0,LYRIC_COLORS.length-1);
@@ -1600,15 +1601,15 @@ function eqNA(){return isYtTrack()||corsBypass;}
 function setLab(id,em,val){
   const node=$(id);if(!node)return;
   node.textContent='';
-  node.append(el('em','',em),el('b','',val));
+  node.append(el('em','',em));if(val!=null&&val!=='')node.append(el('b','',val));
 }
 function eqUI(){
   const na=eqNA();
   $('#eqBtn').classList.toggle('on',state.eqOn&&!na);
   $('#eqBox').classList.toggle('na',na);
   $('#eqBtn').title=na?'이 소스(YouTube·CORS 제한 스트림)는 EQ를 적용할 수 없어요':'EQ 온/오프 (끄면 원음)';
-  EQ_BANDS.forEach((b,i)=>setLab('#eqL'+i,b.n,dbTxt(state.eq[i])));
-  setLab('#gainL','TRIM',dbTxt(state.gain));
+  EQ_BANDS.forEach((b,i)=>setLab('#eqL'+i,b.n));
+  setLab('#gainL','TRIM');
 }
 function eqTouch(){
   if(!state.eqOn)state.eqOn=true;
@@ -1724,7 +1725,6 @@ $('#spdOnBtn').onclick=()=>{
   save();
   toast(state.speedOn?`VARI-SPEED ON (×${state.speed.toFixed(2)})`:'VARI-SPEED OFF (×1.00)');
 };
-$('#pitchBtn').onclick=()=>{state.pitchLock=!state.pitchLock;applyPitchLock();$('#pitchBtn').classList.toggle('on',state.pitchLock);save();};
 function syncMuteUI(){
   const vc=$('#volCell');if(vc)vc.classList.toggle('muted',state.mute);
   $('#volLab').textContent=state.mute?'MUTE':'VOL '+Math.round(state.vol*100);
@@ -1732,6 +1732,7 @@ function syncMuteUI(){
 function toggleMute(){state.mute=!state.mute;syncMuteUI();applyAudio();toast(state.mute?'CH MUTE ON':'CH MUTE OFF');}
 
 const AUDIO_EXT=/\.(mp3|m4a|aac|wav|flac|ogg|opus|oga|mp4|m4v|mkv|webm|mov|3gp|ogv)$/i;
+const LSKEY='daijou.lastscan.v1',RESCAN_MS=24*3600*1000;
 const LKEY='daijou.lib.v1',UKEY='daijou.urls.v1',MAXLIB=8000,MAXSCAN=20000,MAXDEPTH=10,DIRECT='직접 추가';
 const SKIP_DIR=/^(\.|\$|node_modules$|System Volume Information$|LOST\.DIR$)/i;
 const HAS_FS=typeof window.showDirectoryPicker==='function';
@@ -1865,7 +1866,7 @@ function libSave(now){
   if(now)run();else libT=setTimeout(run,800);
 }
 addEventListener('pagehide',()=>libSave(true));
-document.addEventListener('visibilitychange',()=>{if(document.hidden)libSave(true);});
+document.addEventListener('visibilitychange',()=>{if(document.hidden)libSave(true);else autoRescan();});
 
 const idb=()=>new Promise((res,rej)=>{try{const r=indexedDB.open('daijou',1);r.onupgradeneeded=()=>r.result.createObjectStore('roots');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);}catch(e){rej(e);}});
 async function rootsAll(){
@@ -1895,7 +1896,7 @@ async function scanRoot(h,silent){
   if(libState.scanning)return false;
   libState.scanning=true;libState.n=0;renderBanner();
   const id=++scanId,ctx={n:0,capped:false};let ok=false;
-  try{await scanDir(h,h.name,0,ctx,id);if(!ctx.capped)pruneRoot(h.name,id);ok=true;libState.linked=true;}
+  try{await scanDir(h,h.name,0,ctx,id);if(!ctx.capped)pruneRoot(h.name,id);ok=true;libState.linked=true;try{localStorage.setItem(LSKEY,String(Date.now()));}catch(e){}}
   catch(e){console.warn('scan failed',e);if(!silent)toast('폴더를 읽는 중 오류가 났어요');}
   libState.scanning=false;libSave(true);renderList();
   if(ok&&!silent)toast(`${ctx.n}곡 스캔 완료`+(ctx.capped?` (최대 ${MAXSCAN}곡까지)`:''));
@@ -1945,6 +1946,36 @@ async function relinkAll(){
   }
   pickFolder();
 }
+/* 자동 재스캔: 권한이 살아 있으면 조용히(하루 1회), 권한이 필요하면 라이브러리를 열 때 한 번 요청 */
+let autoBusy=false,autoAsked=false;
+async function autoRescan(){
+  if(!HAS_FS||autoBusy||libState.scanning||!libState.roots.length)return;
+  autoBusy=true;
+  try{
+    let last=0;try{last=+localStorage.getItem(LSKEY)||0;}catch(e){}
+    const due=Date.now()-last>=RESCAN_MS;
+    let pending=false;
+    for(const r of libState.roots){
+      let pm='prompt';
+      try{pm=await r.handle.queryPermission({mode:'read'});}catch(e){}
+      if(pm!=='granted'){pending=true;continue;}
+      if(due)await scanRoot(r.handle,true);
+    }
+    libState.linked=!pending;
+    renderBanner();
+  }finally{autoBusy=false;}
+}
+async function autoRelink(){
+  if(!HAS_FS||autoAsked||libState.scanning||!libState.roots.length||libState.linked)return;
+  autoAsked=true;
+  let any=false;
+  for(const r of libState.roots){
+    let pm='prompt';
+    try{pm=await r.handle.queryPermission({mode:'read'});if(pm!=='granted')pm=await r.handle.requestPermission({mode:'read'});}catch(e){}
+    if(pm==='granted'){any=true;await scanRoot(r.handle,true);}
+  }
+  if(any){libState.linked=true;renderBanner();}
+}
 async function envNotice(){
   if(HAS_FS)return;
   let brave=false;try{brave=!!(navigator.brave&&await navigator.brave.isBrave());}catch(e){}
@@ -1958,7 +1989,7 @@ async function envNotice(){
 function libInit(){
   libLoad();
   envNotice();
-  if(HAS_FS)rootsAll().then(r=>{libState.roots=r;renderList();});
+  if(HAS_FS)rootsAll().then(r=>{libState.roots=r;renderList();autoRescan();});
   renderQuickTags();
   renderList();
 }
@@ -2421,6 +2452,8 @@ $('#holdPlus').onclick=()=>{
 
 function toggleList(force){
   listOpen=typeof force==='boolean'?force:!listOpen;
+  if(typeof bkPush==='function'){if(listOpen)bkPush('list');else bkBack('list');}
+  if(listOpen&&typeof autoRelink==='function')autoRelink();
   $('#rack').classList.toggle('list-open',listOpen);
   $('#listBtn').setAttribute('aria-expanded',String(listOpen));
   if(listOpen){renderLimit=120;renderList();}
@@ -2629,6 +2662,7 @@ function syncPlayUI(){
   $('#infoBar').classList.toggle('spinning',p);
   $('.mp').classList.toggle('playing',p);
   syncLoopUI();
+  if(typeof msSync==='function')msSync();
 }
 function syncLoopUI(){
   const txt=$('#loopTxt'),btn=$('#bLoop');
@@ -2857,9 +2891,46 @@ $('#installBtn').onclick=async()=>{
 };
 if('serviceWorker' in navigator){navigator.serviceWorker.register('./sw.js').catch(()=>{});}
 
+/* 뒤로가기: 열린 창/라이브러리는 한 단계씩 닫고, 메인 화면에서는 브라우저 기본 동작(홈으로 나가기, 탭은 유지)에 맡김 */
+let bkPopping=false;
+const BK_PANELS=['ren','lyrModal','hold'];
+function bkPush(tag){try{if(!(history.state&&history.state.dj===tag))history.pushState({dj:tag},'');}catch(e){}}
+function bkBack(tag){try{if(!bkPopping&&history.state&&history.state.dj===tag)history.back();}catch(e){}}
+BK_PANELS.forEach(id=>{
+  const n=$('#'+id);if(!n)return;
+  new MutationObserver(()=>{n.classList.contains('show')?bkPush('modal'):bkBack('modal');}).observe(n,{attributes:true,attributeFilter:['class']});
+});
+addEventListener('popstate',()=>{
+  bkPopping=true;
+  try{
+    if($('#ren').classList.contains('show'))closeRename();
+    else if($('#lyrModal').classList.contains('show'))closeLyricModal();
+    else if($('#hold').classList.contains('show'))closeHold();
+    else if(listOpen)toggleList(false);
+  }finally{bkPopping=false;}
+});
+
+/* 백그라운드 재생: 잠금화면·알림 컨트롤 (Media Session) */
+function msSync(){
+  if(!('mediaSession' in navigator))return;
+  try{
+    const t=list[idx];
+    if(t&&window.MediaMetadata)navigator.mediaSession.metadata=new MediaMetadata({title:String(t.name||t.title||$('#title').textContent||'Daijou Player'),artist:'Daijou Player'});
+    navigator.mediaSession.playbackState=activePaused()?'paused':'playing';
+  }catch(e){}
+}
+if('mediaSession' in navigator){
+  const ms=navigator.mediaSession,set=(a,f)=>{try{ms.setActionHandler(a,f);}catch(e){}};
+  set('play',()=>{playActive();});
+  set('pause',()=>{pauseActive();});
+  set('previoustrack',prev);
+  set('nexttrack',()=>next(false));
+  set('seekbackward',()=>seekActive(activeCurrentTime()-6));
+  set('seekforward',()=>seekActive(activeCurrentTime()+6));
+}
+
 buildKnobs();
 syncVol();syncMuteUI();syncSpeedUI();syncLoopUI();applyPitchLock();eqUI();
-$('#pitchBtn').classList.toggle('on',state.pitchLock);
 libInit();
 list=pl.map(entryByKey).filter(Boolean);
 if(!list.length&&urlItems.length)list=urlItems.map(urlEntry);
