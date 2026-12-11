@@ -287,16 +287,11 @@ canvas{display:block}
 /* 잠금(LOCK) 상태: 버건디 — 파트 전원 버튼 길게 누르기로 잠금/해제 */
 :root{--burg:#8c1d35;--burg-hi:#e2768c}
 .mtab{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;touch-action:manipulation}
-.mtab.lock,.mtab.lock.on,.mtab.lock.iidx-on{color:var(--burg-hi);background:rgba(140,29,53,.16);border-color:rgba(140,29,53,.55)}
-.mtab.lock .led{
+.mtab.lock .led,.mtab.lock.on .led,.mtab.lock.iidx-on .led{
   background:radial-gradient(circle at 35% 35%, #ffd7df 0%, #b3304d 55%, #5a0f20 100%);
   border-color:#d9566f;box-shadow:0 0 7px rgba(179,48,77,.95),0 0 14px rgba(140,29,53,.5);
 }
-.mtab .lk{display:none;font:700 7px/1 var(--lcd);letter-spacing:.08em}
-.mtab.lock .lk{display:block}
-.mtab.lp-arm{background:rgba(140,29,53,.10)}
-.mod.locked{border-color:rgba(140,29,53,.75)!important;box-shadow:inset 0 0 0 1px rgba(140,29,53,.35)}
-.mod.locked .mbody{pointer-events:none;opacity:.5;filter:saturate(.6)}
+.mod.locked .mbody{pointer-events:none}
 
 .mbody{flex:1 1 0;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:var(--gap)}
 .mbody.row{flex-direction:row;align-items:center;justify-content:space-between;min-height:calc(var(--u) + 6px);gap:var(--gap)}
@@ -496,7 +491,8 @@ input[type=number]:focus{outline:none;border-color:var(--line)}
 .utag{font:700 8.5px var(--lcd);padding:1px 5px;border-radius:2px;background:var(--amber-dim);color:var(--amber);border:1px solid var(--line)}
 .utag.yt{background:rgba(255,69,58,.15);color:#ff857d}
 .utag.lyr{background:rgba(44,230,123,.14);color:var(--green)}
-.item.dir .nm{font-weight:700}
+.item.dir .nm{font-weight:700;color:var(--amber)}
+.item.url .nm-title{color:#5aa9ff}
 .item.dir .no{color:var(--amber);font-size:13px}
 .item.off{opacity:.42}
 .item .go,.item .rm,.item .tgbtn{width:38px;height:42px;flex:none;font-size:14px;display:inline-flex;align-items:center;justify-content:center}
@@ -2436,7 +2432,7 @@ function renderList(){
 function makeItemRow(e,i,pool){
   const cur=list[idx];
   const isOnTrack=cur&&cur.key===e.key;
-  const li=el('li','item'+(isOnTrack?' on':'')+(!playable(e)?' off':''));
+  const li=el('li','item'+(e.url?' url':'')+(isOnTrack?' on':'')+(!playable(e)?' off':''));
   li.dataset.i=i;
 
   const rb=el('button','rowbtn');rb.type='button';
@@ -3085,8 +3081,7 @@ requestAnimationFrame(raf);
   parts.forEach(([bid,tid])=>{
     const box=document.getElementById(bid),btn=document.getElementById(tid);
     if(!box||!btn)return;
-    if(!btn.querySelector('.lk')){const lk=document.createElement('span');lk.className='lk';lk.textContent='LOCK';btn.append(lk);}
-    let t=null,fired=false;
+        let t=null,fired=false;
     const cancel=()=>{clearTimeout(t);btn.classList.remove('lp-arm');};
     btn.addEventListener('pointerdown',ev=>{
       if(ev.button)return;fired=false;btn.classList.add('lp-arm');
