@@ -2153,12 +2153,7 @@ $('#tagBtn').onclick=()=>{
 $('#tagClear').onclick=()=>{
   selectedTags.clear();syncTagBtn();renderTagDrop();renderList();
 };
-document.addEventListener('click',e=>{
-  if(tagDropOpen&&!e.target.closest('.srow')){
-    tagDropOpen=false;$('#tagDrop').hidden=true;$('#tagBtn').setAttribute('aria-expanded','false');
-    if(tagEditMode)setTagEdit(false);
-  }
-});
+/* 태그 창은 태그 버튼으로만 열고 닫음 (태그를 고를 때마다 닫히지 않게 바깥 탭 자동 닫기 없음) */
 
 const PKEY='daijou.pl.v1',RKEY='daijou.rec.v1',NOWKEY='daijou.now.v1';
 let pl=[],rec=[],resume=null;
