@@ -918,6 +918,10 @@ body.vid .stage.active{flex:1 1 0;height:auto;min-height:130px;max-height:none;a
           </div>
         </div>
       </div>
+      <div class="bkrow" style="display:flex;gap:6px;padding:0 var(--pad,10px) 6px">
+        <button class="btn" id="bkBtn" style="flex:1" title="가사·구간·태그·재생목록 등을 파일로 백업">⬇ 데이터 백업</button>
+        <button class="btn" id="rsBtn" style="flex:1" title="백업 파일에서 복원 (기존 데이터와 병합)">⬆ 데이터 복원</button>
+      </div>
       <div class="subbar" id="subbar"></div>
       <div class="banner" id="lbanner" hidden></div>
       <div class="lscroll" id="lscroll" role="tabpanel">
@@ -990,6 +994,7 @@ body.vid .stage.active{flex:1 1 0;height:auto;min-height:130px;max-height:none;a
 <input type="file" id="lyrFileIn" hidden accept=".txt,.lrc,text/plain">
 <input type="file" id="fileIn" multiple hidden accept="audio/*,video/*,.mp3,.m4a,.aac,.wav,.flac,.ogg,.opus,.oga,.mp4,.m4v,.mkv,.webm,.mov,.3gp,.ogv">
 <input type="file" id="dirIn" webkitdirectory multiple hidden>
+<input type="file" id="rsIn" accept=".json,application/json" hidden>
 <div id="toast" role="status" aria-live="polite"></div>
 <div id="dropmask">DROP MEDIA TO LOAD</div>
 
@@ -3069,6 +3074,44 @@ if(list.length){
 }else{updateInfo();renderPanel();}
 let isLockedFn=()=>false;
 requestAnimationFrame(raf);
+/* ── 백업/복원: daijou.* 저장 데이터를 JSON 한 파일로 (스캔 캐시 제외) ── */
+(function backup(){
+  const SKIP=new Set(['daijou.lib.v1','daijou.lastscan.v1','daijou.envnote']);
+  const mine=()=>{const o={};try{for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith('daijou.')&&!SKIP.has(k))o[k]=localStorage.getItem(k);}}catch(e){}return o;};
+  $('#bkBtn').onclick=()=>{
+    const data=mine(),n=Object.keys(data).length;
+    if(!n){toast('백업할 데이터가 없어요');return;}
+    const d=new Date(),p=x=>String(x).padStart(2,'0');
+    const name=`daijou-backup-${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}.json`;
+    const blob=new Blob([JSON.stringify({app:'daijou',ver:1,saved:d.toISOString(),data},null,1)],{type:'application/json'});
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.append(a);a.click();a.remove();
+    setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+    toast('백업 파일을 저장했어요 · '+name);
+  };
+  $('#rsBtn').onclick=()=>$('#rsIn').click();
+  $('#rsIn').addEventListener('change',async()=>{
+    const f=$('#rsIn').files[0];$('#rsIn').value='';if(!f)return;
+    let j;try{j=JSON.parse(await f.text());}catch(e){toast('백업 파일을 읽을 수 없어요');return;}
+    if(!j||j.app!=='daijou'||!j.data||typeof j.data!=='object'){toast('Daijou 백업 파일이 아니에요');return;}
+    const keys=Object.keys(j.data).filter(k=>k.startsWith('daijou.')&&!SKIP.has(k)&&typeof j.data[k]==='string');
+    if(!keys.length){toast('복원할 데이터가 없어요');return;}
+    if(!confirm(`백업의 ${keys.length}개 항목을 현재 데이터와 병합해 복원할까요?\n(같은 곡의 가사·구간은 백업 내용으로 바뀌어요)`))return;
+    let ok=0;
+    for(const k of keys){
+      try{
+        const bak=JSON.parse(j.data[k]),curRaw=localStorage.getItem(k);let out=bak;
+        if(curRaw!=null&&k!=='daijou.player.v5'&&k!=='daijou.now.v1'){
+          const cur=JSON.parse(curRaw);
+          if(Array.isArray(cur)&&Array.isArray(bak)){const seen=new Set(cur.map(x=>JSON.stringify(x)));out=cur.concat(bak.filter(x=>!seen.has(JSON.stringify(x))));}
+          else if(cur&&bak&&typeof cur==='object'&&typeof bak==='object'&&!Array.isArray(cur)&&!Array.isArray(bak))out=Object.assign({},cur,bak);
+        }
+        localStorage.setItem(k,JSON.stringify(out));ok++;
+      }catch(e){}
+    }
+    toast(`${ok}개 항목을 복원했어요 · 잠시 후 새로고침해요`);
+    setTimeout(()=>location.reload(),1400);
+  });
+})();
 /* ── 파트별 잠금: 전원 버튼 탭 = ON/OFF, 길게 누르기 = LOCK/해제 ── */
 (function partLock(){
   const LKEY='daijou.lock.v1';
