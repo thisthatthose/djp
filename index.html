@@ -180,6 +180,9 @@ canvas{display:block}
 }
 .lyric-track{position:absolute;left:0;right:0;top:0;text-align:center;padding:0 8px;transition:transform .28s ease;will-change:transform}
 .lyric-line{line-height:1.5;padding:.15em .5em;margin:1px 0;border-radius:3px;white-space:pre-wrap;word-break:keep-all;cursor:pointer;opacity:.45;transition:opacity .15s,background .15s}
+.lyric-line{position:relative;padding-left:58px;padding-right:58px}
+.lyric-line.gap{padding:0 58px}
+.lyric-line .ts{position:absolute;left:0;top:.15em;font:700 10px var(--lcd);line-height:calc(var(--lyr-fs,16px)*1.5);color:var(--green);letter-spacing:0;white-space:nowrap;text-align:left;font-variant-numeric:tabular-nums}
 .lyric-line.active{opacity:1;background:none;font-weight:800}
 .lyric-line.cursor{box-shadow:inset 0 0 0 1px rgba(0,210,255,.75);opacity:.9}
 .lyric-line.gap{min-height:.6em;padding:0;cursor:default}
@@ -590,6 +593,9 @@ input[type=number]:focus{outline:none;border-color:var(--line)}
   background:transparent;border:1px solid var(--line);font-size:11px;
 }
 .lyr-split-row .row-del:hover{color:var(--red)}
+.modal .lyr-split-row input.t-in{flex:0 0 72px;width:72px;height:32px;padding:0 2px;font-size:11.5px}
+.modal .lyr-split-row input.txt-in{flex:1 1 0;height:32px;padding:0 6px;font-size:12.5px}
+.lyr-split-row .lyr-nudge{padding:0 3px}
 .lyr-split-hdr{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:0 2px;font:700 10px var(--lcd);color:var(--dim)}
 
 .modal{position:fixed;inset:0;z-index:80;display:none;align-items:flex-start;justify-content:center;padding:8vh 14px 16px;background:rgba(0,0,0,.82)}
@@ -988,13 +994,13 @@ body.vid .stage.active{flex:1 1 0;height:auto;min-height:130px;max-height:none;a
     </div>
     <div id="lyrSplitWrap" style="display:flex;flex-direction:column;gap:5px">
       <div class="lyr-split-hdr">
-        <span>분:초.00 · −0.5/+0.5s · 현재 위치 찍기</span>
+        <span>&lt;0.5 · 분:초:00 · 0.5&gt; · 가사</span>
         <button type="button" class="btn" id="lyrAddLineBtn" style="height:24px;padding:0 8px;font-size:10px">＋ 줄 추가</button>
       </div>
       <div class="lyr-split-list" id="lyrSplitList"></div>
     </div>
-    <textarea id="lyrArea" style="display:none" placeholder="가사를 여러 줄로 붙여넣거나 직접 입력하세요.&#10;상단 [줄별 시간 수정] 탭에서 각 줄의 시간과 가사를 간편하게 수정할 수 있습니다." aria-label="가사 내용"></textarea>
-    <div id="lyrMsg">시간을 직접 입력하거나 −0.5 / +0.5 / 현재 버튼으로 바로 맞출 수 있습니다.</div>
+    <textarea id="lyrArea" style="display:none" placeholder="가사를 붙여넣거나 직접 입력하세요. 긴 줄은 자동으로 나눠집니다.&#10;시간은 [줄별 시간 수정] 탭에서 수정합니다." aria-label="가사 내용"></textarea>
+    <div id="lyrMsg">시간을 직접 입력하거나 &lt;0.5 / 0.5&gt; 버튼으로 맞출 수 있습니다.</div>
     <div class="acts">
       <button class="btn" id="lyrClose">닫기</button>
       <button class="btn" id="lyrExport" title="현재 가사를 .lrc 파일로 저장">LRC 저장</button>
@@ -1336,6 +1342,7 @@ const LRC_META=/^\s*\[(ar|ti|al|by|au|length|re|ve|offset):[^\]]*\]\s*$/i;
 const LRC_TS=/^\s*\[(\d{1,3}):(\d{1,2}(?:[.:]\d{1,3})?)\]\s*/;
 const stampStr=t=>{const c=Math.max(0,Math.round(t*100)),m=Math.floor(c/6000),s=(c%6000)/100;return `[${String(m).padStart(2,'0')}:${s.toFixed(2).padStart(5,'0')}]`;};
 const tsTxt=t=>{const c=Math.max(0,Math.round(t*100));return String(Math.floor(c/6000)).padStart(2,'0')+':'+((c%6000)/100).toFixed(2).padStart(5,'0');};
+const timeTxt=t=>tsTxt(t).replace('.',':');
 function parseSrc(text){
   return String(text||'').split('\n').map(raw=>{
     if(LRC_META.test(raw))return{meta:true,raw,text:'',t:null,extra:[]};
@@ -1392,6 +1399,7 @@ function renderLyricPane(){
   lyrL=parseSrc(txt);lyrRows=makeLyricRows(lyrL,lyrOffset(txt));
   lyrRows.forEach((r,i)=>{
     const n=el('div','lyric-line'+(r.gap?' gap':''));
+    if(r.t!=null)n.append(el('span','ts',timeTxt(r.t)));
     if(!r.gap){
       n.append(document.createTextNode(r.text));
     }
@@ -1490,6 +1498,8 @@ function parseTimeInput(str){
   if(/^\d+(?:\.\d+)?$/.test(s))return Math.max(0,parseFloat(s));
   const m=s.match(/^(\d{1,3}):(\d{1,2}(?:\.\d+)?)$/);
   if(m)return Math.max(0,(+m[1])*60+parseFloat(m[2]));
+  const c=s.match(/^(\d{1,3}):(\d{1,2}):(\d{1,3})$/);
+  if(c)return (+c[1])*60+(+c[2])+parseFloat('0.'+c[3]);
   return null;
 }
 function addSplitRow(timeVal,textVal){
@@ -1497,41 +1507,30 @@ function addSplitRow(timeVal,textVal){
   const row=el('div','lyr-split-row');
 
   const tin=document.createElement('input');
-  tin.type='text';tin.className='t-in';tin.placeholder='--:--.--';
-  tin.value=timeVal!=null&&isFinite(timeVal)?tsTxt(timeVal):'';
+  tin.type='text';tin.className='t-in';tin.placeholder='--:--:--';
+  tin.value=timeVal!=null&&isFinite(timeVal)?timeTxt(timeVal):'';
   tin.setAttribute('aria-label','싱크 시간');
 
   const nudgeRowTime=delta=>{
     const cur=parseTimeInput(tin.value);
     const next=Math.max(0,Math.round(((cur==null?activeCurrentTime():cur)+delta)*100)/100);
-    tin.value=tsTxt(next);
+    tin.value=timeTxt(next);
   };
 
-  const bMinus=el('button','lyr-nudge','−0.5');
+  const bMinus=el('button','lyr-nudge','<0.5');
   bMinus.type='button';bMinus.title='0.5초 빠르게(앞당김)';
   bMinus.onclick=()=>nudgeRowTime(-0.5);
 
-  const bPlus=el('button','lyr-nudge','+0.5');
+  const bPlus=el('button','lyr-nudge','0.5>');
   bPlus.type='button';bPlus.title='0.5초 늦게(뒤로)';
   bPlus.onclick=()=>nudgeRowTime(0.5);
-
-  const bNow=el('button','lyr-nudge now','현재');
-  bNow.type='button';bNow.title='현재 재생 시간으로 설정';
-  bNow.onclick=()=>{
-    const nowSec=Math.max(0,Math.round(activeCurrentTime()*100)/100);
-    tin.value=tsTxt(nowSec);
-  };
 
   const xin=document.createElement('input');
   xin.type='text';xin.className='txt-in';xin.placeholder='가사 내용 입력';
   xin.value=textVal||'';
   xin.setAttribute('aria-label','가사 텍스트');
 
-  const del=el('button','row-del','✕');
-  del.type='button';del.title='이 줄 삭제';
-  del.onclick=()=>row.remove();
-
-  row.append(tin,bMinus,bPlus,bNow,xin,del);
+  row.append(bMinus,tin,bPlus,xin);
   host.append(row);
   return row;
 }
@@ -1555,14 +1554,73 @@ function collectSplitEditor(){
     return t!=null?`${stampStr(t)} ${txt}`:txt;
   }).join('\n').replace(/\n{3,}/g,'\n\n').trim();
 }
+/* 전체 텍스트 편집: 화면에는 가사만 보이고, 시간은 lyrBase 에 보관했다가 다시 붙임 */
+let lyrBase='';
+const WRAP_MAX=40; /* 한글 약 20자 · 영문 약 40자 */
+const textW=s=>[...s].reduce((n,ch)=>n+(ch.charCodeAt(0)>0x2E7F?2:1),0);
+function wrapText(text){
+  const total=textW(text);
+  if(total<=WRAP_MAX)return[text];
+  let best=-1,bs=-Infinity;
+  for(let i=1;i<text.length-1;i++){
+    if(text[i]!==' ')continue;
+    const l=text.slice(0,i).trim(),r=text.slice(i+1).trim();
+    if(textW(l)<8||textW(r)<8)continue;
+    const last=l.slice(l.lastIndexOf(' ')+1),first=r.split(' ')[0];
+    let sc=0;
+    if(/[.,!?;:…~。、！？，]$/.test(l))sc=100;
+    else if(/[)\]]$/.test(l)||/^[(\[]/.test(r))sc=70;
+    else if(/^(그리고|그래서|그런데|하지만|그러나)$/.test(first)||/^(and|but|so|cause|'cause|because|when|if|then|like)$/i.test(first))sc=60;
+    else if(/^[A-Z]/.test(first)&&!/^I('|$)/.test(first))sc=55;
+    else if(/[요죠다네까고서면데만며]$/.test(last)&&!/^(그리고|그래서|그런데)$/.test(last))sc=45;
+    const v=sc-Math.abs(textW(l)/total-.5)*160;
+    if(v>bs){bs=v;best=i;}
+  }
+  if(best<0)return[text];
+  return[...wrapText(text.slice(0,best).trim()),...wrapText(text.slice(best+1).trim())];
+}
+function wrapSrc(src){
+  return String(src||'').replace(/\r/g,'').split('\n').flatMap(line=>{
+    if(LRC_META.test(line))return[line];
+    const pre=line.match(/^(?:\s*\[\d{1,3}:[\d.:]+\])*\s*/)[0];
+    const parts=wrapText(line.slice(pre.length).trim());
+    return[pre+parts[0],...parts.slice(1)];
+  }).join('\n');
+}
+const plainLyrics=src=>wrapSrc(parseSrc(String(src||'').replace(/\r/g,'')).filter(l=>!l.meta).map(l=>l.text).join('\n'));
+/* 수정한 가사에 기존 시간을 다시 연결 (줄 추가·삭제·오타 수정·나누기·합치기 대응) */
+function mergeTimes(base,text){
+  const read=v=>parseSrc(String(v||'').replace(/\r/g,'')).filter(l=>!l.meta);
+  const A=read(base),B=read(text),norm=l=>l.text.replace(/\s+/g,'').toLowerCase();
+  const a=A.map(norm),b=B.map(norm),n=a.length,m=b.length;
+  const dp=Array.from({length:n+1},()=>new Array(m+1).fill(0));
+  for(let i=n-1;i>=0;i--)for(let j=m-1;j>=0;j--)dp[i][j]=a[i]===b[j]?dp[i+1][j+1]+1:Math.max(dp[i+1][j],dp[i][j+1]);
+  const time=B.map(l=>l.t);
+  const give=(j,i)=>{if(time[j]==null)time[j]=A[i].t;};
+  const fill=(i0,i1,j0,j1)=>{
+    if(i1-i0===j1-j0){for(let k=0;k<i1-i0;k++)give(j0+k,i0+k);return;}
+    let p=i0;
+    for(let j=j0;j<j1;j++)for(let i=p;i<i1;i++)if(a[i]&&b[j]&&(a[i].startsWith(b[j])||b[j].startsWith(a[i]))){give(j,i);p=i+1;break;}
+  };
+  let i=0,j=0,pi=0,pj=0;
+  while(i<n&&j<m){
+    if(a[i]===b[j]){fill(pi,i,pj,j);give(j,i);pi=++i;pj=++j;}
+    else if(dp[i+1][j]>=dp[i][j+1])i++;else j++;
+  }
+  fill(pi,n,pj,m);
+  return B.map((l,k)=>time[k]!=null?`${stampStr(time[k])} ${l.text}`:l.text).join('\n').trim();
+}
+const editorSrc=()=>lyrEditMode==='split'?collectSplitEditor():mergeTimes(lyrBase,$('#lyrArea').value);
+$('#lyrArea').addEventListener('paste',()=>setTimeout(()=>{const a=$('#lyrArea');a.value=wrapSrc(a.value);},0));
 function switchLyrEditMode(mode){
   if(mode===lyrEditMode)return;
   if(mode==='text'){
-    $('#lyrArea').value=collectSplitEditor();
+    lyrBase=collectSplitEditor();
+    $('#lyrArea').value=plainLyrics(lyrBase);
     $('#lyrSplitWrap').style.display='none';
     $('#lyrArea').style.display='block';
   }else{
-    renderSplitEditor($('#lyrArea').value);
+    renderSplitEditor(mergeTimes(lyrBase,$('#lyrArea').value));
     $('#lyrArea').style.display='none';
     $('#lyrSplitWrap').style.display='flex';
   }
@@ -1582,7 +1640,8 @@ function openLyricModal(){
   if(!t){toast('먼저 트랙이나 URL을 선택하세요');return;}
   $('#lyrTitle').textContent=`가사 · 시간 수정 · ${t.name}`;
   const raw=getLyric(t.key);
-  $('#lyrArea').value=raw;
+  lyrBase=raw;
+  $('#lyrArea').value=plainLyrics(raw);
   renderSplitEditor(raw);
   lyrEditMode=raw?'split':'text';
   $('#lyrSplitWrap').style.display=lyrEditMode==='split'?'flex':'none';
@@ -1604,7 +1663,7 @@ $('#lyrClose').onclick=closeLyricModal;
 $('#lyrModal').addEventListener('click',e=>{if(e.target.id==='lyrModal')closeLyricModal();});
 $('#lyrSave').onclick=()=>{
   const t=list[idx];if(!t)return;
-  const finalTxt=lyrEditMode==='split'?collectSplitEditor():$('#lyrArea').value;
+  const finalTxt=editorSrc();
   setLyric(t.key,finalTxt);
   syncCursor=-1;syncHist=[];syncEngaged=false;
   closeLyricModal();
@@ -1616,7 +1675,7 @@ $('#lyrSave').onclick=()=>{
 $('#lyrClear').onclick=()=>{
   const t=list[idx];if(!t)return;
   setLyric(t.key,'');
-  $('#lyrArea').value='';
+  lyrBase='';$('#lyrArea').value='';
   renderSplitEditor('');
   syncCursor=-1;syncHist=[];syncEngaged=false;
   closeLyricModal();
@@ -1625,17 +1684,17 @@ $('#lyrClear').onclick=()=>{
   toast('가사를 삭제했습니다');
 };
 $('#lyrStrip').onclick=()=>{
-  const cur=lyrEditMode==='split'?collectSplitEditor():$('#lyrArea').value;
+  const cur=editorSrc();
   if(!/\[\d{1,3}:\d{1,2}/.test(cur)){toast('초기화할 시간이 없어요');return;}
   if(!confirm('모든 줄의 시간을 지울까요? (가사 내용은 유지됩니다)'))return;
   const stripped=parseSrc(cur.replace(/\r/g,'')).filter(l=>!l.meta).map(l=>l.text).join('\n');
-  $('#lyrArea').value=stripped;
+  lyrBase=stripped;$('#lyrArea').value=plainLyrics(stripped);
   renderSplitEditor(stripped);
   toast('시간을 초기화했어요 · 저장을 눌러 확정하세요');
 };
 $('#lyrTxtBtn').onclick=()=>$('#lyrFileIn').click();
 $('#lyrExport').onclick=()=>{
-  const txt=(lyrEditMode==='split'?collectSplitEditor():$('#lyrArea').value).replace(/\r/g,'').trim(),t=list[idx];
+  const txt=editorSrc().replace(/\r/g,'').trim(),t=list[idx];
   if(!txt){toast('저장할 가사가 없어요');return;}
   const a=document.createElement('a'),u=URL.createObjectURL(new Blob([txt+'\n'],{type:'text/plain;charset=utf-8'}));
   a.href=u;a.download=((t&&t.name)||'lyrics').replace(/[\/:*?"<>|]/g,'_')+'.lrc';
@@ -1647,10 +1706,13 @@ $('#lyrFileIn').addEventListener('change',async()=>{
   $('#lyrFileIn').value='';
   if(!f)return;
   try{
-    const text=await f.text();
-    $('#lyrArea').value=text;
+    let text=(await f.text()).replace(/\r/g,'');
+    if(!parseSrc(text).some(l=>l.t!=null))text=wrapSrc(text);
+    lyrBase=text;$('#lyrArea').value=plainLyrics(text);
     renderSplitEditor(text);
-    switchLyrEditMode('split');
+    lyrEditMode='split';
+    $('#lyrSplitWrap').style.display='flex';$('#lyrArea').style.display='none';
+    $('#lyrTabSplit').classList.add('on');$('#lyrTabText').classList.remove('on');
     toast(`불러옴 (${f.name})`);
   }catch(e){toast('텍스트 파일을 읽을 수 없어요');}
 });
