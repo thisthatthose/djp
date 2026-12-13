@@ -1374,6 +1374,19 @@ function placeLyric(i){
   if(!n){track.style.transform='';return;}
   track.style.transform=`translateY(${body.clientHeight/2-(n.offsetTop+n.offsetHeight/2)}px)`;
 }
+let boxFollow=null; /* {src,t}: 클릭한 줄. 찍기 시작하면 해제 */
+function followBox(cur){
+  if(!boxFollow||!lyrRows.length)return false;
+  let s;
+  if(cur>=boxFollow.t-0.1&&cur<boxFollow.t+1)s=boxFollow.src;
+  else{
+    let f=-1;
+    for(let i=0;i<lyrRows.length;i++)if(lyrRows[i].t!=null&&lyrRows[i].t+1<=cur)f=i;
+    s=nextSyncable(lyrL,f<0?0:lyrRows[f].src+1);
+  }
+  if(s===syncCursor)return false;
+  syncCursor=s;return true;
+}
 function lyricPaint(){
   const cs=lyrL.length?cursorIdx(lyrL):-1,pending=lyrL.some(l=>syncable(l)&&l.t==null),show=pending||syncEngaged;
   let focus=-1;
@@ -1411,7 +1424,8 @@ function updateSyncedLyric(curSec,force){
   if(!state.showLyric||!lyrRows.length)return;
   let f=-1;
   for(let i=0;i<lyrRows.length;i++)if(lyrRows[i].t!=null&&lyrRows[i].t<=curSec+0.08)f=i;
-  if(f===activeLyricIdx&&!force)return;
+  const moved=followBox(curSec);
+  if(f===activeLyricIdx&&!moved&&!force)return;
   activeLyricIdx=f;lyricPaint();
 }
 {
@@ -1430,6 +1444,7 @@ function updateSyncedLyric(curSec,force){
     const n=e.target.closest('.lyric-line');if(!n||n.classList.contains('gap'))return;
     const r=lyrRows[+n.dataset.li];if(!r)return;
     syncCursor=r.src;syncHist=[];syncEngaged=true;
+    boxFollow=r.t!=null?{src:r.src,t:r.t}:null;
     if(r.t!=null)seekActive(r.t);
     clearTimeout(lyrBrowseT);lyrBrowse=-1;lyricPaint();
   });
@@ -1463,6 +1478,7 @@ function lastStampedIdx(L){
 function syncStamp(){
   const c=syncCtx();if(!c)return;const{t,L}=c,i=cursorIdx(L);
   if(i>=L.length){toast('모든 줄에 싱크를 찍었어요');return;}
+  boxFollow=null;
   const tm=Math.round(activeCurrentTime()*100)/100,l=L[i];
   syncHist.push({i,t:l.t,extra:l.extra.slice()});if(syncHist.length>300)syncHist.shift();
   l.t=tm;l.extra=[];syncEngaged=true;syncCursor=nextSyncable(L,i+1);
@@ -1473,6 +1489,7 @@ function syncStamp(){
 }
 function syncUndo(){
   const c=syncCtx();if(!c)return;const{t,L}=c;
+  boxFollow=null;
   let h=syncHist.pop();
   if(!h){const i=lastStampedIdx(L);if(i<0){toast('되돌릴 싱크가 없어요');return;}h={i,t:null,extra:[]};}
   const was=L[h.i].t;L[h.i].t=h.t;L[h.i].extra=h.extra;
@@ -1665,7 +1682,7 @@ $('#lyrSave').onclick=()=>{
   const t=list[idx];if(!t)return;
   const finalTxt=editorSrc();
   setLyric(t.key,finalTxt);
-  syncCursor=-1;syncHist=[];syncEngaged=false;
+  syncCursor=-1;syncHist=[];syncEngaged=false;boxFollow=null;
   closeLyricModal();
   state.showLyric=true;
   updateStageUI();
@@ -1677,7 +1694,7 @@ $('#lyrClear').onclick=()=>{
   setLyric(t.key,'');
   lyrBase='';$('#lyrArea').value='';
   renderSplitEditor('');
-  syncCursor=-1;syncHist=[];syncEngaged=false;
+  syncCursor=-1;syncHist=[];syncEngaged=false;boxFollow=null;
   closeLyricModal();
   updateStageUI();
   renderPanel();
@@ -2945,7 +2962,7 @@ async function load(i,autoplay){
   resetView(true);
   revokeCur();
   applyAB(t.key);
-  syncCursor=-1;syncHist=[];syncEngaged=false;
+  syncCursor=-1;syncHist=[];syncEngaged=false;boxFollow=null;
 
   if(t.ytId){
     media.pause();media.removeAttribute('src');media.load();
