@@ -180,8 +180,8 @@ canvas{display:block}
 }
 .lyric-track{position:absolute;left:0;right:0;top:0;text-align:center;padding:0 8px;transition:transform .28s ease;will-change:transform}
 .lyric-line{line-height:1.5;padding:.15em .5em;margin:1px 0;border-radius:3px;white-space:pre-wrap;word-break:keep-all;cursor:pointer;opacity:.45;transition:opacity .15s,background .15s}
-.lyric-line{position:relative;padding-left:58px;padding-right:58px}
-.lyric-line.gap{padding:0 58px}
+.lyric-line{position:relative;padding-left:42px;padding-right:42px}
+.lyric-line.gap{padding:0 42px}
 .lyric-line .ts{position:absolute;left:0;top:.15em;font:700 10px var(--lcd);line-height:calc(var(--lyr-fs,16px)*1.5);color:var(--green);letter-spacing:0;white-space:nowrap;text-align:left;font-variant-numeric:tabular-nums}
 .lyric-line.active{opacity:1;background:none;font-weight:800}
 .lyric-line.cursor{box-shadow:inset 0 0 0 1px rgba(0,210,255,.75);opacity:.9}
@@ -1374,6 +1374,8 @@ function placeLyric(i){
   track.style.transform=`translateY(${body.clientHeight/2-(n.offsetTop+n.offsetHeight/2)}px)`;
 }
 const BOX_HOLD=0.7;
+const STAMP_LEAD=0.5,STAMP_STEP=0.5; /* 누른 시점보다 0.5초 앞 시간을 0.5초 단위로 기록 */
+const stampTime=cur=>Math.max(0,Math.round((cur-STAMP_LEAD)/STAMP_STEP)*STAMP_STEP);
 let boxFollow=null; /* {src,t,stamped}: 마지막으로 클릭하거나 싱크를 찍은 줄 */
 function followBox(cur){
   if(!boxFollow||!lyrRows.length)return false;
@@ -1383,13 +1385,16 @@ function followBox(cur){
     /* 기준 줄부터: 그 줄 시작 0.7초 뒤 다음 줄로. 시간이 없거나 기준보다 이른 옛 시간이면 거기서 기다림 */
     for(;;){
       const r=lyrRows.find(x=>x.src===s);
-      if(!r||r.t==null||r.t<from||cur<r.t+BOX_HOLD)break;
+      if(!r||r.t==null||r.t<from)break;
+      /* 방금 찍은 줄은 누른 순간부터, 다른 줄은 (앞당겨 기록한 만큼 더해) 실제 시작 뒤 0.7초 */
+      const until=boxFollow.stamped&&s===boxFollow.src?boxFollow.press+BOX_HOLD:r.t+STAMP_LEAD+BOX_HOLD;
+      if(cur<until)break;
       s=nextSyncable(lyrL,s+1);
     }
   }else{
     /* 되감은 경우 */
     let f=-1;
-    for(let i=0;i<lyrRows.length;i++){const r=lyrRows[i];if(r.src<boxFollow.src&&r.t!=null&&r.t+BOX_HOLD<=cur)f=i;}
+    for(let i=0;i<lyrRows.length;i++){const r=lyrRows[i];if(r.src<boxFollow.src&&r.t!=null&&r.t+STAMP_LEAD+BOX_HOLD<=cur)f=i;}
     s=nextSyncable(lyrL,f<0?0:lyrRows[f].src+1);
   }
   if(s===syncCursor)return false;
@@ -1420,7 +1425,7 @@ function renderLyricPane(){
   lyrL=parseSrc(txt);lyrRows=makeLyricRows(lyrL,lyrOffset(txt));
   lyrRows.forEach((r,i)=>{
     const n=el('div','lyric-line'+(r.gap?' gap':''));
-    if(r.t!=null)n.append(el('span','ts',timeTxt(r.t)));
+    if(r.t!=null)n.append(el('span','ts',fmt(r.t)));
     if(!r.gap){
       n.append(document.createTextNode(r.text));
     }
@@ -1489,14 +1494,14 @@ function syncStamp(){
   /* 방금 찍은 줄에 박스가 머무는 동안 다시 누르면 다음 줄에 기록 */
   if(boxFollow&&boxFollow.stamped&&i===boxFollow.src&&activeCurrentTime()>=boxFollow.t-0.1)i=nextSyncable(L,i+1);
   if(i>=L.length){toast('모든 줄에 싱크를 찍었어요');return;}
-  const tm=Math.round(activeCurrentTime()*100)/100,l=L[i];
+  const press=activeCurrentTime(),tm=stampTime(press),l=L[i];
   syncHist.push({i,t:l.t,extra:l.extra.slice()});if(syncHist.length>300)syncHist.shift();
   l.t=tm;l.extra=[];syncEngaged=true;
-  syncCursor=i;boxFollow={src:i,t:Math.max(0,tm-lyrOffset(getLyric(t.key))),stamped:true};
+  syncCursor=i;boxFollow={src:i,t:Math.max(0,tm-lyrOffset(getLyric(t.key))),press,stamped:true};
   commit(t,L);
   const btn=$('#lyricSyncBtn');btn.classList.add('ok-on');btn.setAttribute('aria-pressed','true');
   clearTimeout(syncFlashT);syncFlashT=setTimeout(()=>{btn.classList.remove('ok-on');btn.setAttribute('aria-pressed','false');},320);
-  toast(`STAMP ${tsTxt(tm)}`);
+  toast(`STAMP ${timeTxt(tm)}`);
 }
 function syncUndo(){
   const c=syncCtx();if(!c)return;const{t,L}=c;
