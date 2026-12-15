@@ -404,10 +404,15 @@ canvas{display:block}
   border-color:var(--line);
   text-shadow:0 0 8px rgba(0,210,255,.65);
 }
-/* A·B 버튼: 대기=흰색, 개별 지정=파랑, A·B 구간 완성=녹색 */
-.abrow.ab-both #setA.on,.abrow.ab-both #setB.on{
+/* A/B 상태: 대기=흰색, 한 점 지정=녹색, A-B 완성=파랑 */
+.abrow #setA.on,.abrow #setB.on{
   color:var(--green)!important;text-shadow:0 0 8px rgba(44,230,123,.65);
 }
+.abrow.ab-both #setA.on,.abrow.ab-both #setB.on{
+  color:var(--cyan)!important;text-shadow:0 0 8px rgba(0,210,255,.65);
+}
+/* 구간 반복 전원 활성화는 파란색 */
+#abrow>.mtab.on{color:var(--cyan)!important;text-shadow:0 0 8px rgba(0,210,255,.65)}
 #goA{font-size:13px;color:var(--silk)}
 #goA.on{color:var(--cyan)!important;text-shadow:0 0 8px rgba(0,210,255,.65)}
 #bSave{font:700 10px var(--lcd)!important}
@@ -1252,8 +1257,12 @@ function seekActive(secVal,internal){
   const d=activeDuration();
   if(!isFinite(d)||d<=0)return;
   const target=clamp(secVal,0,d);
+  /* 반복 중 구간 안의 탐색은 유지, 구간 밖으로 나가면 전원과 A/B 설정 해제 */
   if(!internal&&abLive()&&(target<state.A-0.05||target>state.B+0.05)){
-    state.abOn=false;syncABUI();toast('구간 밖으로 이동 · 구간 반복 꺼짐');
+    state.abOn=false;
+    state.A=null;state.B=null;
+    syncABUI();
+    toast('구간 밖으로 이동 · 구간 반복 해제');
   }
   if(isYtTrack()){ytTime=target;try{ytPlayer&&ytPlayer.seekTo(target,true);}catch(e){}}
   else media.currentTime=target;
