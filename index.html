@@ -396,17 +396,25 @@ canvas{display:block}
   text-shadow:none;
 }
 .abrow .setbtn{font-weight:700;color:var(--silk)}
-.abrow #setA,.abrow #setB{color:var(--silk);font-size:11.5px}
+.abrow #setA,.abrow #setB{color:#eef2f7;font-size:11.5px}
+.abrow #goA{color:#eef2f7}
 .abrow .setbtn.on{
-  color:var(--green)!important;
+  color:var(--cyan)!important;
   background:rgba(255,255,255,.03);
   border-color:var(--line);
-  text-shadow:0 0 8px rgba(44,230,123,.65);
+  text-shadow:0 0 8px rgba(0,210,255,.65);
+}
+/* REPEAT: A·B 모두 지정되어 켜지면 녹색 */
+.abrow>.mtab.on:not(.lock){color:var(--green)}
+.abrow>.mtab.on:not(.lock) .led{
+  background:radial-gradient(circle at 35% 35%, #eafff2 0%, var(--green) 58%, #0f7a40 100%);
+  border-color:#a8ffce;box-shadow:0 0 7px rgba(44,230,123,.95),0 0 14px rgba(44,230,123,.45);
 }
 #goA{font-size:13px;color:var(--silk)}
 #goA.on{color:var(--cyan)!important;text-shadow:0 0 8px rgba(0,210,255,.65)}
 #bSave{font:700 10px var(--lcd)!important}
-#bSave:not(.dis){
+#bSave.saved:not(.dis){color:#eef2f7;text-shadow:none}
+#bSave:not(.dis):not(.saved){
   color:var(--green);
   background:rgba(255,255,255,.03);
   border-color:var(--line);
@@ -2466,25 +2474,38 @@ function saveNow(){
 let nowAt=0;
 /* 이어듣기는 앱을 다시 켠 뒤 첫 곡에만 적용, 이후 곡 전환은 항상 처음부터 */
 let bootResume=resume?{key:resume.key,t:resume.t}:null;
-let loadingTrack=false,forceAB=false,curStartPos=0;
+let loadingTrack=false,forceRange=null,curStartPos=0;
 
 const ABKEY='daijou.ab.v1';
 let abMap={};
 try{abMap=JSON.parse(localStorage.getItem(ABKEY)||'{}')||{};}catch(e){abMap={};}
+/* 한 곡에 여러 구간 저장: abMap[key] = [{a,b,at}, ...] (예전 단일 구간 데이터는 자동 변환) */
+Object.keys(abMap).forEach(k=>{const v=abMap[k];if(!Array.isArray(v))abMap[k]=v&&typeof v==='object'?[v]:[];if(!abMap[k].length)delete abMap[k];});
 const abSave=()=>{try{localStorage.setItem(ABKEY,JSON.stringify(abMap));}catch(e){}};
-const getAB=key=>key&&abMap[key]?abMap[key]:null;
-function setAB(key,a,b){
-  if(!key)return;
-  if(a==null&&b==null)delete abMap[key];
-  else abMap[key]={a:a==null?null:+a,b:b==null?null:+b,at:Date.now()};
+const abRanges=key=>key&&abMap[key]?abMap[key]:[];
+const abCount=()=>Object.keys(abMap).reduce((n,k)=>n+abMap[k].length,0);
+const abSame=(r,a,b)=>r&&typeof r.a==='number'&&typeof r.b==='number'&&Math.abs(r.a-a)<0.05&&Math.abs(r.b-b)<0.05;
+const abFind=(key,a,b)=>abRanges(key).find(r=>abSame(r,a,b))||null;
+const abLatest=key=>abRanges(key).reduce((m,r)=>!m||(r.at||0)>=(m.at||0)?r:m,null);
+const abText=r=>`A ${typeof r.a==='number'?r.a.toFixed(1):'0.0'}s → B ${typeof r.b==='number'?r.b.toFixed(1):'END'}s`;
+function abAdd(key,a,b){
+  if(!key||abFind(key,a,b))return false;
+  (abMap[key]=abMap[key]||[]).push({a:+a,b:+b,at:Date.now()});
+  abSave();return true;
+}
+function abRemove(key,r){
+  if(!key||!abMap[key])return;
+  abMap[key]=abMap[key].filter(x=>x!==r&&!(x.at===r.at&&x.a===r.a&&x.b===r.b));
+  if(!abMap[key].length)delete abMap[key];
   abSave();
 }
 /* REPEAT 전원: 꺼도 A/B 값과 저장 데이터는 그대로, 반복 동작만 멈춤 */
 const abHas=()=>state.A!=null||state.B!=null;
-const abLive=()=>state.abOn&&abHas();
+const abBoth=()=>state.A!=null&&state.B!=null;
+const abLive=()=>state.abOn&&abBoth();
 const abStart=()=>abLive()?(state.A||0):0;
-function applyAB(key){
-  const r=getAB(key);
+function applyAB(key,rng){
+  const r=rng||abLatest(key);
   state.A=r&&typeof r.a==='number'?r.a:null;
   state.B=r&&typeof r.b==='number'?r.b:null;
   state.abOn=true;
@@ -2502,8 +2523,10 @@ function syncABUI(fromTyping){
     $('#loopA').value=state.A!=null?state.A.toFixed(1):'';
     $('#loopB').value=state.B!=null?state.B.toFixed(1):'';
   }
-  const canSave=!!list[idx]&&on;
+  const canSave=!!list[idx]&&abBoth();
+  const isSaved=canSave&&!!abFind(list[idx].key,state.A,state.B);
   $('#bSave').classList.toggle('dis',!canSave);
+  $('#bSave').classList.toggle('saved',isSaved);
   needsDraw=true;
 }
 function checkAB(){
@@ -2555,16 +2578,17 @@ $('#goA').onclick=()=>{
 };
 $('#bSave').onclick=()=>{
   const t=list[idx];if(!t)return;
-  if(state.A==null&&state.B==null){toast('A 또는 B를 먼저 지정하세요');return;}
-  setAB(t.key,state.A,state.B);
+  if(!abBoth()){toast('A와 B를 모두 지정하세요');return;}
+  if(!abAdd(t.key,state.A,state.B)){toast('이미 저장된 구간이에요');return;}
   syncABUI();renderPanel();
-  toast('구간을 저장했어요');
+  toast(`구간을 저장했어요 (이 곡 ${abRanges(t.key).length}개)`);
 };
 $('#bClr').onclick=()=>{
-  if(!abHas()){toast('A 또는 B를 먼저 지정하세요');return;}
+  if(!abBoth()){toast('A와 B를 모두 지정해야 켤 수 있어요');return;}
   state.abOn=!state.abOn;
   syncABUI();
-  toast(state.abOn?'구간 반복 켬':'구간 반복 끔 · 설정은 유지돼요');
+  if(state.abOn&&list[idx])seekActive(state.A);
+  toast(state.abOn?'구간 반복 켬 · A부터 시작':'구간 반복 끔 · 설정은 유지돼요');
 };
 
 let ltab='q', fpath='', listOpen=false, holdEntry=null;
@@ -2593,7 +2617,12 @@ function entryByKey(key){
 }
 function buildQueue(){
   if(ltab==='u')return urlItems.map(u=>urlEntry(u));
-  if(ltab==='p')return Object.keys(abMap).map(entryByKey).filter(Boolean);
+  if(ltab==='p'){
+    const out=[];
+    Object.keys(abMap).forEach(k=>{const e=entryByKey(k);if(!e)return;
+      abRanges(k).slice().sort((x,y)=>(x.a||0)-(y.a||0)).forEach(r=>out.push({...e,_rng:r}));});
+    return out;
+  }
   if(ltab==='r')return rec.map(entryByKey).filter(Boolean);
   if(ltab==='d'){
     const arr=[...lib.values()].filter(e=>!e.url);
@@ -2664,7 +2693,7 @@ function renderList(){
   document.querySelectorAll('#ltabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===ltab?'true':'false'));
   $('#tab-q .n').textContent=pl.length?`(${pl.length})`:'';
   $('#tab-u .n').textContent=urlItems.length?`(${urlItems.length})`:'';
-  const abN=Object.keys(abMap).length;
+  const abN=abCount();
   $('#tab-p .n').textContent=abN?`(${abN})`:'';
 
   const ul=$('#list'),empty=$('#nolist');
@@ -2735,10 +2764,11 @@ function makeItemRow(e,i,pool){
   getTags(e.key).forEach(tg=>meta.append(el('span','itag','#'+tg)));
   if(e.dir&&!e.url)meta.append(el('small','',e.dir));
   nm.append(meta);
-  const ab=getAB(e.key);
-  if(ab){
-    const rng=el('span','rng',`A ${ab.a!=null?ab.a.toFixed(1):'0.0'}s → B ${ab.b!=null?ab.b.toFixed(1):'END'}s`);
-    nm.append(rng);
+  const abAll=abRanges(e.key);
+  if(e._rng){
+    nm.append(el('span','rng',abText(e._rng)));
+  }else if(abAll.length){
+    nm.append(el('span','rng',abText(abLatest(e.key))+(abAll.length>1?` 외 ${abAll.length-1}구간`:'')));
   }
   rb.append(nm);
   if(e.dur>0)rb.append(el('span','du',fmt(e.dur)));
@@ -2763,7 +2793,7 @@ function makeItemRow(e,i,pool){
       list=pl.map(entryByKey).filter(Boolean);
     }
     const pos=list.findIndex(x=>x.key===e.key);
-    forceAB=(ltab==='p');
+    forceRange=(ltab==='p'?e._rng||null:null);
     load(pos>=0?pos:i,true);
     toggleList(false);
   };
@@ -2784,9 +2814,10 @@ function makeItemRow(e,i,pool){
   }else if(ltab==='p'){
     const rm=el('button','rm','×');rm.type='button';rm.title='저장된 구간 삭제';
     rm.onclick=()=>{
-      setAB(e.key,null,null);
+      abRemove(e.key,e._rng);
       const cur=list[idx];
-      if(cur&&cur.key===e.key){state.A=null;state.B=null;syncABUI();}
+      if(cur&&cur.key===e.key&&e._rng&&abSame(e._rng,state.A,state.B)){state.A=null;state.B=null;syncABUI();}
+      else syncABUI();
       renderPanel();renderList();
     };
     li.append(rm);
@@ -2961,7 +2992,7 @@ $('#renCopy').onclick=()=>{
   alias[copyKey]=nm;aliasWrite();
   setTags(copyKey,$('#renTagIn').value);
   const lyr=getLyric(renTarget.key);if(lyr)setLyric(copyKey,lyr);
-  const ab0=getAB(renTarget.key);if(ab0)setAB(copyKey,ab0.a,ab0.b);
+  abRanges(renTarget.key).forEach(r=>{if(typeof r.a==='number'&&typeof r.b==='number')abAdd(copyKey,r.a,r.b);});
   lib.set(copyKey,copyEntry);
   pl.push(copyKey);plSave();
   renderList();closeRename();toast('사본을 재생목록에 추가했어요');
@@ -2992,19 +3023,19 @@ async function load(i,autoplay){
   if(!list.length){idx=-1;updateInfo();renderPanel();return;}
   idx=clamp(i,0,list.length-1);
   const t=list[idx];
-  if(!playable(t)){toast('파일을 찾을 수 없어요 · 폴더를 재연결해 보세요');return;}
-  if(!t.file&&!t.url){const ok=await resolveEntry(t);if(!ok){toast('폴더 권한이 필요해요');return;}}
+  if(!playable(t)){forceRange=null;toast('파일을 찾을 수 없어요 · 폴더를 재연결해 보세요');return;}
+  if(!t.file&&!t.url){const ok=await resolveEntry(t);if(!ok){forceRange=null;toast('폴더 권한이 필요해요');return;}}
 
   counted=false;accT=0;isVideoMedia=false;corsBypass=false;
   loadingTrack=true;
   resetView(true);
   revokeCur();
-  applyAB(t.key);
+  applyAB(t.key,forceRange);
   let startPos=0;
   if(bootResume&&bootResume.key===t.key&&bootResume.t>0)startPos=bootResume.t;
   bootResume=null;
-  if(forceAB&&abLive()&&state.A!=null)startPos=state.A;
-  forceAB=false;
+  if(forceRange&&abLive())startPos=state.A;
+  forceRange=null;
   curStartPos=startPos;
   syncCursor=-1;syncHist=[];syncEngaged=false;boxFollow=null;
 
@@ -3277,7 +3308,7 @@ function drawWave(){
   const t=list[idx];if(t&&!t.url&&peaksKey!==t.key)ensurePeaks(t);
   const d=activeDuration(),pos=d>0?clamp(activeCurrentTime()/d,0,1):0;
 
-  if(abLive()){
+  if(state.abOn&&abHas()){
     const xA=d>0?clamp((state.A||0)/d,0,1)*w:0;
     const xB=d>0&&state.B!=null?clamp(state.B/d,0,1)*w:w;
     c.fillStyle='rgba(44,230,123,.14)';
