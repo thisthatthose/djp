@@ -1164,9 +1164,9 @@ function startYtPoll(){
   },200);
 }
 
-async function loadYouTube(ytId,autoplay){
+async function loadYouTube(ytId,autoplay,startPos){
   ytCurId=ytId;ytState=-1;ytTime=0;ytDur=0;
-  const startAt=resume&&list[idx]&&list[idx].key===resume.key?resume.t||0:0;ytTime=startAt;
+  const startAt=startPos>0?startPos:0;ytTime=startAt;
   try{await ensureYtApi();}catch(e){if(ytCurId===ytId)ytCurId=null;return;}
   if(ytCurId!==ytId)return;
   ytPendingLoad={ytId,autoplay,startAt};
@@ -1183,7 +1183,7 @@ async function loadYouTube(ytId,autoplay){
             if(data&&data.title)syncYtTitle(ytCurId,data.title);
             if(!ytCurId)ev.target.stopVideo();
             else if(data&&data.video_id&&data.video_id!==ytCurId){if(ytPendingLoad&&ytPendingLoad.autoplay)ev.target.loadVideoById(ytCurId,0);else ev.target.cueVideoById(ytCurId,0);}
-            else if(ytPendingLoad&&ytPendingLoad.autoplay)ev.target.playVideo();
+            else if(ytPendingLoad&&ytPendingLoad.autoplay){ev.target.playVideo();if(ytPendingLoad.startAt>0)ev.target.seekTo(ytPendingLoad.startAt,true);}
             else if(ytPendingLoad&&ytPendingLoad.startAt>0)ev.target.cueVideoById(ytCurId,ytPendingLoad.startAt);
           }catch(e){}
           startYtPoll();
@@ -2457,13 +2457,16 @@ try{resume=JSON.parse(localStorage.getItem(NOWKEY)||'null');}catch(e){resume=nul
 const plSave=()=>{try{localStorage.setItem(PKEY,JSON.stringify(pl));}catch(e){}};
 const recSave=()=>{try{localStorage.setItem(RKEY,JSON.stringify(rec.slice(0,40)));}catch(e){}};
 function saveNow(){
-  const t=list[idx];if(!t)return;
+  const t=list[idx];if(!t||loadingTrack)return;
   const cur=activeCurrentTime();
   if(!isFinite(cur)||cur<0)return;
   resume={key:t.key,t:cur};nowAt=Date.now();
   try{localStorage.setItem(NOWKEY,JSON.stringify(resume));}catch(e){}
 }
 let nowAt=0;
+/* 이어듣기는 앱을 다시 켠 뒤 첫 곡에만 적용, 이후 곡 전환은 항상 처음부터 */
+let bootResume=resume?{key:resume.key,t:resume.t}:null;
+let loadingTrack=false,forceAB=false,curStartPos=0;
 
 const ABKEY='daijou.ab.v1';
 let abMap={};
@@ -2760,6 +2763,7 @@ function makeItemRow(e,i,pool){
       list=pl.map(entryByKey).filter(Boolean);
     }
     const pos=list.findIndex(x=>x.key===e.key);
+    forceAB=(ltab==='p');
     load(pos>=0?pos:i,true);
     toggleList(false);
   };
@@ -2971,6 +2975,7 @@ function stopYt(){
 }
 function onTrackReady(){
   const t=list[idx];if(!t)return;
+  if(t.ytId)loadingTrack=false;
   const d=activeDuration();
   if(isFinite(d)&&d>0&&Math.abs((t.dur||0)-d)>0.5){
     t.dur=d;if(t.e){t.e.dur=d;}libSave();
@@ -2978,11 +2983,10 @@ function onTrackReady(){
   updateTimeUI();renderPanel();
 }
 let dropResume=null;
-function armResume(t){
+function armStart(pos){
   if(dropResume){dropResume();dropResume=null;}
-  if(!(resume&&resume.key===t.key&&resume.t>0))return;
-  const rT=resume.t;
-  dropResume=onMedia('loadedmetadata',()=>{if(rT<media.duration-1)media.currentTime=rT;},{once:true});
+  if(!(pos>0))return;
+  dropResume=onMedia('loadedmetadata',()=>{if(pos<media.duration-1)media.currentTime=pos;},{once:true});
 }
 async function load(i,autoplay){
   if(!list.length){idx=-1;updateInfo();renderPanel();return;}
@@ -2992,16 +2996,23 @@ async function load(i,autoplay){
   if(!t.file&&!t.url){const ok=await resolveEntry(t);if(!ok){toast('폴더 권한이 필요해요');return;}}
 
   counted=false;accT=0;isVideoMedia=false;corsBypass=false;
+  loadingTrack=true;
   resetView(true);
   revokeCur();
   applyAB(t.key);
+  let startPos=0;
+  if(bootResume&&bootResume.key===t.key&&bootResume.t>0)startPos=bootResume.t;
+  bootResume=null;
+  if(forceAB&&abLive()&&state.A!=null)startPos=state.A;
+  forceAB=false;
+  curStartPos=startPos;
   syncCursor=-1;syncHist=[];syncEngaged=false;boxFollow=null;
 
   if(t.ytId){
     media.pause();media.removeAttribute('src');media.load();
     useMedia(graphMedia);
     updateInfo();updateStageUI();
-    await loadYouTube(t.ytId,!!autoplay);
+    await loadYouTube(t.ytId,!!autoplay,startPos);
   }else{
     stopYt();
     let src='';
@@ -3016,7 +3027,8 @@ async function load(i,autoplay){
     applyPitchLock();
     syncSpeedUI();
     media.load();
-    armResume(t);
+    armStart(startPos);
+    onMedia('loadedmetadata',()=>{loadingTrack=false;},{once:true});
     updateInfo();updateStageUI();
     if(autoplay)playMedia();
   }
@@ -3231,7 +3243,8 @@ onMedia('error',()=>{
   if(t.url&&!corsBypass&&media.crossOrigin){
     corsBypass=true;useMedia(plainMedia);
     media.src=t.url;applyPitchLock();syncSpeedUI();applyAudio(true);
-    armResume(t);
+    armStart(curStartPos);
+    onMedia('loadedmetadata',()=>{loadingTrack=false;},{once:true});
     media.load();updateStageUI();
     if(wantPlay)playMedia();
     return;
