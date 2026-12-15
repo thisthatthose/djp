@@ -404,11 +404,9 @@ canvas{display:block}
   border-color:var(--line);
   text-shadow:0 0 8px rgba(0,210,255,.65);
 }
-/* REPEAT: A·B 모두 지정되어 켜지면 녹색 */
-.abrow>.mtab.on:not(.lock){color:var(--green)}
-.abrow>.mtab.on:not(.lock) .led{
-  background:radial-gradient(circle at 35% 35%, #eafff2 0%, var(--green) 58%, #0f7a40 100%);
-  border-color:#a8ffce;box-shadow:0 0 7px rgba(44,230,123,.95),0 0 14px rgba(44,230,123,.45);
+/* A·B 버튼: 대기=흰색, 개별 지정=파랑, A·B 구간 완성=녹색 */
+.abrow.ab-both #setA.on,.abrow.ab-both #setB.on{
+  color:var(--green)!important;text-shadow:0 0 8px rgba(44,230,123,.65);
 }
 #goA{font-size:13px;color:var(--silk)}
 #goA.on{color:var(--cyan)!important;text-shadow:0 0 8px rgba(0,210,255,.65)}
@@ -1210,7 +1208,7 @@ async function loadYouTube(ytId,autoplay,startPos){
               if(isFinite(d)&&d>0){ytDur=d;onTrackReady();}
             }catch(e){}
           }else if(ytState===0){
-            if(abLive()&&state.B!=null){seekActive(state.A||0);playActive();}
+            if(abLive()&&state.B!=null){seekActive(state.A||0,true);playActive();}
             else next(true);
           }
           needsDraw=true;
@@ -1250,10 +1248,13 @@ const isYtTrack=()=>!!(list[idx]&&list[idx].ytId);
 function activeCurrentTime(){return isYtTrack()?ytTime:(media.currentTime||0);}
 function activeDuration(){return isYtTrack()?ytDur:(media.duration||0);}
 function activePaused(){return isYtTrack()?(ytState!==1):(media.paused||media.ended);}
-function seekActive(secVal){
+function seekActive(secVal,internal){
   const d=activeDuration();
   if(!isFinite(d)||d<=0)return;
   const target=clamp(secVal,0,d);
+  if(!internal&&abLive()&&(target<state.A-0.05||target>state.B+0.05)){
+    state.abOn=false;syncABUI();toast('구간 밖으로 이동 · 구간 반복 꺼짐');
+  }
   if(isYtTrack()){ytTime=target;try{ytPlayer&&ytPlayer.seekTo(target,true);}catch(e){}}
   else media.currentTime=target;
   updateSyncedLyric(target);
@@ -2514,6 +2515,7 @@ function applyAB(key,rng){
 function syncABUI(fromTyping){
   const on=abHas();
   $('#bClr').classList.toggle('on',abLive());
+  $('#abrow').classList.toggle('ab-both',abBoth());
   $('#cellA').classList.toggle('on',state.A!=null);
   $('#cellB').classList.toggle('on',state.B!=null);
   $('#setA').classList.toggle('on',state.A!=null);
@@ -2534,7 +2536,7 @@ function checkAB(){
   const t=activeCurrentTime();
   if(t>=state.B-0.04){
     const a=state.A!=null?state.A:0;
-    seekActive(a);
+    seekActive(a,true);
   }
 }
 $('#setA').onclick=()=>{
@@ -3086,7 +3088,7 @@ function togglePlay(){
 }
 function next(auto){
   if(!list.length)return;
-  if(auto&&state.loop==='one'){seekActive(abStart());playActive();return;}
+  if(auto&&state.loop==='one'){seekActive(abStart(),true);playActive();return;}
   if(idx+1<list.length)load(idx+1,true);
   else if(state.loop==='all')load(0,true);
   else if(!auto)load(0,false);
@@ -3256,7 +3258,7 @@ onMedia('durationchange',onTrackReady);
 onMedia('play',()=>{errCount=0;syncPlayUI();if(ac&&ac.state==='suspended')ac.resume().catch(()=>{});});
 onMedia('pause',()=>{saveNow();syncPlayUI();});
 onMedia('ended',()=>{
-  if(abLive()&&state.B!=null){seekActive(state.A||0);playActive();}
+  if(abLive()&&state.B!=null){seekActive(state.A||0,true);playActive();}
   else next(true);
 });
 onMedia('timeupdate',()=>{
