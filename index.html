@@ -396,7 +396,9 @@ canvas{display:block}
   text-shadow:none;
 }
 .abrow .setbtn{font-weight:700;color:var(--silk)}
-.abrow #setA,.abrow #setB{color:#eef2f7;font-size:11.5px}
+.abrow #setA,.abrow #setB{color:var(--dim);font-size:11.5px;text-shadow:none}
+.abrow #setA.st-pend,.abrow #setB.st-pend{color:#eef2f7}
+.abrow #setA.st-set,.abrow #setB.st-set{color:var(--cyan);text-shadow:0 0 8px rgba(0,210,255,.65)}
 .abrow #goA{color:#eef2f7}
 .abrow .setbtn.on{
   color:var(--cyan)!important;
@@ -404,15 +406,7 @@ canvas{display:block}
   border-color:var(--line);
   text-shadow:0 0 8px rgba(0,210,255,.65);
 }
-/* A/B 상태: 대기=흰색, 한 점 지정=녹색, A-B 완성=파랑 */
-.abrow #setA.on,.abrow #setB.on{
-  color:var(--green)!important;text-shadow:0 0 8px rgba(44,230,123,.65);
-}
-.abrow.ab-both #setA.on,.abrow.ab-both #setB.on{
-  color:var(--cyan)!important;text-shadow:0 0 8px rgba(0,210,255,.65);
-}
-/* 구간 반복 전원 활성화는 파란색 */
-#abrow>.mtab.on{color:var(--cyan)!important;text-shadow:0 0 8px rgba(0,210,255,.65)}
+
 #goA{font-size:13px;color:var(--silk)}
 #goA.on{color:var(--cyan)!important;text-shadow:0 0 8px rgba(0,210,255,.65)}
 #bSave{font:700 10px var(--lcd)!important}
@@ -901,8 +895,8 @@ body.vid .stage.active{flex:1 1 0;height:auto;min-height:130px;max-height:none;a
       <div class="mod abrow" id="abrow">
         <button class="mtab" id="bClr" aria-label="구간 반복 전원 · 탭하여 켜기/끄기" title="REPEAT (탭하면 켜기/끄기 · \)"><i class="led"></i>REPEAT</button>
         <div class="mbody row">
-          <div class="abcell" id="cellA"><button class="btn sqb setbtn" id="setA" title="시작점 A 지정 ([)" aria-label="현재 위치를 시작(A)으로 지정">A</button><input type="number" id="loopA" inputmode="decimal" min="0" step="0.1" placeholder="IN" aria-label="시작 시간(초)"></div>
-          <div class="abcell" id="cellB"><button class="btn sqb setbtn" id="setB" title="끝점 B 지정 (])" aria-label="현재 위치를 끝(B)으로 지정">B</button><input type="number" id="loopB" inputmode="decimal" min="0" step="0.1" placeholder="OUT" aria-label="끝 시간(초)"></div>
+          <div class="abcell" id="cellA"><button class="btn sqb setbtn" id="setA" title="시작 시간 A 지정 ([)" aria-label="현재 위치를 시작 시간(A)으로 지정">A</button><input type="number" id="loopA" inputmode="decimal" min="0" step="0.1" placeholder="시작" aria-label="시작 시간(초)"></div>
+          <div class="abcell" id="cellB"><button class="btn sqb setbtn" id="setB" title="마침 시간 B 지정 (])" aria-label="현재 위치를 마침 시간(B)으로 지정">B</button><input type="number" id="loopB" inputmode="decimal" min="0" step="0.1" placeholder="마침" aria-label="마침 시간(초)"></div>
           <button class="btn sqb setbtn" id="goA" aria-label="지정 구간 시작(A)으로 이동">←</button>
           <button class="btn sqb dis" id="bSave" aria-label="현재 구간을 지정에 저장">SAVE</button>
         </div>
@@ -1084,7 +1078,7 @@ const state={
   vol:0.8,
   speed:1,speedOn:true,pitchLock:true,
   vfold:false,loop:'off',mute:false,
-  A:null,B:null,abOn:true,audioOnly:false,showLyric:false,lyrColorIdx:0,lyrFs:16,
+  A:null,B:null,abOn:false,pendA:false,pendB:false,audioOnly:false,showLyric:false,lyrColorIdx:0,lyrFs:16,
   eqOn:true,eq:[0,0,0,0,0],gain:0,
   key:0,keyOn:false
 };
@@ -1257,12 +1251,8 @@ function seekActive(secVal,internal){
   const d=activeDuration();
   if(!isFinite(d)||d<=0)return;
   const target=clamp(secVal,0,d);
-  /* 반복 중 구간 안의 탐색은 유지, 구간 밖으로 나가면 전원과 A/B 설정 해제 */
   if(!internal&&abLive()&&(target<state.A-0.05||target>state.B+0.05)){
-    state.abOn=false;
-    state.A=null;state.B=null;
-    syncABUI();
-    toast('구간 밖으로 이동 · 구간 반복 해제');
+    state.abOn=false;syncABUI();toast('구간 밖으로 이동 · 구간 반복 꺼짐');
   }
   if(isYtTrack()){ytTime=target;try{ytPlayer&&ytPlayer.seekTo(target,true);}catch(e){}}
   else media.currentTime=target;
@@ -2510,96 +2500,105 @@ function abRemove(key,r){
   abSave();
 }
 /* REPEAT 전원: 꺼도 A/B 값과 저장 데이터는 그대로, 반복 동작만 멈춤 */
+/* A=시작 시간, B=마침 시간.
+   버튼 색: 대기(회색)=지정 없음/꺼진 기존 구간, 지정(흰색)=방금 지정한 점, 설정(파랑)=A<B 완성 + 반복 켜짐
+   B를 먼저 지정할 수는 있지만, A가 B보다 앞이어야 구간이 설정됨 */
 const abHas=()=>state.A!=null||state.B!=null;
 const abBoth=()=>state.A!=null&&state.B!=null;
-const abLive=()=>state.abOn&&abBoth();
-const abStart=()=>abLive()?(state.A||0):0;
+const abValid=()=>abBoth()&&state.A<state.B;
+const abLive=()=>state.abOn&&abValid();
+const abStart=()=>abLive()?state.A:0;
 function applyAB(key,rng){
   const r=rng||abLatest(key);
   state.A=r&&typeof r.a==='number'?r.a:null;
   state.B=r&&typeof r.b==='number'?r.b:null;
-  state.abOn=true;
+  state.abOn=abValid();
+  state.pendA=!state.abOn&&state.A!=null;
+  state.pendB=!state.abOn&&state.B!=null;
   syncABUI();
 }
 function syncABUI(fromTyping){
-  const on=abHas();
-  $('#bClr').classList.toggle('on',abLive());
-  $('#abrow').classList.toggle('ab-both',abBoth());
+  const live=abLive();
+  $('#bClr').classList.toggle('on',live);
   $('#cellA').classList.toggle('on',state.A!=null);
   $('#cellB').classList.toggle('on',state.B!=null);
-  $('#setA').classList.toggle('on',state.A!=null);
-  $('#setB').classList.toggle('on',state.B!=null);
+  const paint=(btn,has,pend)=>{
+    btn.classList.toggle('st-set',live);
+    btn.classList.toggle('st-pend',!live&&has&&pend);
+  };
+  paint($('#setA'),state.A!=null,state.pendA);
+  paint($('#setB'),state.B!=null,state.pendB);
   $('#goA').classList.toggle('on',state.A!=null);
   if(!fromTyping){
     $('#loopA').value=state.A!=null?state.A.toFixed(1):'';
     $('#loopB').value=state.B!=null?state.B.toFixed(1):'';
   }
-  const canSave=!!list[idx]&&abBoth();
+  const canSave=!!list[idx]&&abValid();
   const isSaved=canSave&&!!abFind(list[idx].key,state.A,state.B);
   $('#bSave').classList.toggle('dis',!canSave);
   $('#bSave').classList.toggle('saved',isSaved);
   needsDraw=true;
 }
 function checkAB(){
-  if(!abLive()||state.B==null)return;
+  if(!abLive())return;
   const t=activeCurrentTime();
-  if(t>=state.B-0.04){
-    const a=state.A!=null?state.A:0;
-    seekActive(a,true);
-  }
+  if(t>=state.B-0.04)seekActive(state.A,true);
 }
+/* A 또는 B 점 하나를 바꾼 뒤 상태 정리 */
+function abEdit(which,val,typing){
+  const wasLive=abLive();
+  state[which]=val;
+  const pk=which==='A'?'pendA':'pendB';
+  if(wasLive){
+    if(abValid()){state.pendA=state.pendB=false;}                // 켜진 채로 구간만 수정
+    else{state.abOn=false;state[pk]=val!=null;}                   // A<B가 깨지면 대기로
+  }else{
+    state[pk]=val!=null;
+    if(!typing&&state.pendA&&state.pendB&&abValid()){             // 두 점을 새로 모두 지정 → 설정 완료
+      state.abOn=true;state.pendA=state.pendB=false;toast('구간 반복 설정 완료');
+    }
+  }
+  syncABUI(typing);
+}
+const nowSec=()=>Math.max(0,Math.round(activeCurrentTime()*10)/10);
 $('#setA').onclick=()=>{
   if(!list[idx])return;
-  const t=Math.max(0,Math.round(activeCurrentTime()*10)/10);
-  state.A=t;if(state.B!=null&&state.B<=state.A)state.B=null;
-  state.abOn=true;
-  syncABUI();toast(`A = ${t.toFixed(1)}s`);
+  const t=nowSec();
+  abEdit('A',t);
+  if(!abLive())toast(`시작 A = ${t.toFixed(1)}s`);
 };
 $('#setB').onclick=()=>{
   if(!list[idx])return;
-  const t=Math.max(0,Math.round(activeCurrentTime()*10)/10);
-  if(state.A!=null&&t<=state.A){toast('B는 A보다 커야 해요');return;}
-  state.B=t;state.abOn=true;syncABUI();toast(`B = ${t.toFixed(1)}s`);
+  const t=nowSec();
+  abEdit('B',t);
+  if(!abLive())toast(`마침 B = ${t.toFixed(1)}s`);
 };
-$('#loopA').addEventListener('input',()=>{
-  const raw=$('#loopA').value.trim();
-  const v=parseFloat(raw);
-  state.A=raw!==''&&isFinite(v)&&v>=0?Math.round(v*10)/10:null;
-  syncABUI(true);
-});
-$('#loopB').addEventListener('input',()=>{
-  const raw=$('#loopB').value.trim();
-  const v=parseFloat(raw);
-  state.B=raw!==''&&isFinite(v)&&v>=0?Math.round(v*10)/10:null;
-  syncABUI(true);
-});
-$('#loopA').addEventListener('change',()=>{
-  const v=parseFloat($('#loopA').value);
-  state.A=isFinite(v)&&v>=0?Math.round(v*10)/10:null;
-  syncABUI();
-});
-$('#loopB').addEventListener('change',()=>{
-  const v=parseFloat($('#loopB').value);
-  state.B=isFinite(v)&&v>=0?Math.round(v*10)/10:null;
-  if(state.A!=null&&state.B!=null&&state.B<=state.A)state.B=null;
-  syncABUI();
-});
+const parseSec=raw=>{raw=String(raw).trim();const v=parseFloat(raw);return raw!==''&&isFinite(v)&&v>=0?Math.round(v*10)/10:null;};
+$('#loopA').addEventListener('input',()=>abEdit('A',parseSec($('#loopA').value),true));
+$('#loopB').addEventListener('input',()=>abEdit('B',parseSec($('#loopB').value),true));
+$('#loopA').addEventListener('change',()=>abEdit('A',parseSec($('#loopA').value)));
+$('#loopB').addEventListener('change',()=>abEdit('B',parseSec($('#loopB').value)));
 $('#goA').onclick=()=>{
   if(state.A!=null){seekActive(state.A);toast(`→ A (${state.A.toFixed(1)}s)`);}
 };
 $('#bSave').onclick=()=>{
   const t=list[idx];if(!t)return;
-  if(!abBoth()){toast('A와 B를 모두 지정하세요');return;}
+  if(!abValid()){toast('A(시작)가 B(마침)보다 앞이도록 지정하세요');return;}
   if(!abAdd(t.key,state.A,state.B)){toast('이미 저장된 구간이에요');return;}
   syncABUI();renderPanel();
   toast(`구간을 저장했어요 (이 곡 ${abRanges(t.key).length}개)`);
 };
 $('#bClr').onclick=()=>{
-  if(!abBoth()){toast('A와 B를 모두 지정해야 켤 수 있어요');return;}
-  state.abOn=!state.abOn;
+  if(abLive()){                                   // 끄기: 구간은 그대로, 대기 상태로
+    state.abOn=false;state.pendA=state.pendB=false;
+    syncABUI();toast('구간 반복 끔 · 설정은 유지돼요');return;
+  }
+  if(!abBoth()){toast('A(시작)와 B(마침)를 모두 지정해야 켤 수 있어요');return;}
+  if(!abValid()){toast('A(시작)가 B(마침)보다 앞이어야 설정돼요');return;}
+  state.abOn=true;state.pendA=state.pendB=false;  // 켜기: 기존 설정 구간으로 재생 시작
   syncABUI();
-  if(state.abOn&&list[idx])seekActive(state.A);
-  toast(state.abOn?'구간 반복 켬 · A부터 시작':'구간 반복 끔 · 설정은 유지돼요');
+  if(list[idx])seekActive(state.A,true);
+  toast('구간 반복 켬 · A부터 시작');
 };
 
 let ltab='q', fpath='', listOpen=false, holdEntry=null;
@@ -2827,7 +2826,7 @@ function makeItemRow(e,i,pool){
     rm.onclick=()=>{
       abRemove(e.key,e._rng);
       const cur=list[idx];
-      if(cur&&cur.key===e.key&&e._rng&&abSame(e._rng,state.A,state.B)){state.A=null;state.B=null;syncABUI();}
+      if(cur&&cur.key===e.key&&e._rng&&abSame(e._rng,state.A,state.B)){state.A=null;state.B=null;state.abOn=false;state.pendA=state.pendB=false;syncABUI();}
       else syncABUI();
       renderPanel();renderList();
     };
@@ -3319,7 +3318,7 @@ function drawWave(){
   const t=list[idx];if(t&&!t.url&&peaksKey!==t.key)ensurePeaks(t);
   const d=activeDuration(),pos=d>0?clamp(activeCurrentTime()/d,0,1):0;
 
-  if(state.abOn&&abHas()){
+  if(abLive()){
     const xA=d>0?clamp((state.A||0)/d,0,1)*w:0;
     const xB=d>0&&state.B!=null?clamp(state.B/d,0,1)*w:w;
     c.fillStyle='rgba(44,230,123,.14)';
