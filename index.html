@@ -753,7 +753,7 @@ body.vid .stage.active{flex:1 1 0;height:auto;min-height:130px;max-height:none;a
 .srow #q{flex:1;min-width:0;width:auto}
 #tagBtn{height:36px;flex:none;min-width:78px;font:700 11px var(--lcd)}
 #tagBtn.sel{color:var(--cyan);border-color:var(--line)}
-.tagdrop{position:absolute;right:0;left:auto;top:40px;width:min(240px,100%);max-height:min(360px,52dvh);overflow:hidden;z-index:5;display:flex;flex-direction:column;gap:4px;padding:6px;border-radius:3px;background:var(--panel);border:1px solid var(--line)}
+.tagdrop{position:absolute;right:0;left:auto;top:40px;width:max-content;min-width:120px;max-width:min(240px,100%);max-height:min(360px,52dvh);overflow:hidden;z-index:5;display:flex;flex-direction:column;gap:4px;padding:6px;border-radius:3px;background:var(--panel);border:1px solid var(--line)}
 .tagdrop[hidden]{display:none}
 #tagDropList{flex:1 1 auto;min-height:0;overflow-y:auto;display:flex;flex-direction:column;gap:4px}
 .tagfoot{flex:none;display:flex;flex-direction:column;gap:5px}
@@ -761,18 +761,18 @@ body.vid .stage.active{flex:1 1 0;height:auto;min-height:130px;max-height:none;a
 .tagfoot .btn.on{color:var(--amber);border-color:var(--amber)}
 .taghead{flex:none;display:flex}.taghead[hidden]{display:none}
 .taghead .btn{flex:1;height:30px;font-size:10.5px}
-.taghint{flex:none;font:600 10.5px var(--lcd);color:var(--amber);padding:2px 4px}
+.taghint{flex:none;width:0;min-width:100%;font:600 10.5px var(--lcd);color:var(--amber);padding:2px 4px;word-break:keep-all}
 .taghint[hidden]{display:none}
-.topt .tagren{flex:1;min-width:0;height:36px;padding:0 8px;border-radius:3px;border:1px solid var(--cyan);background:var(--well);color:var(--txt);font-size:13px;user-select:text;-webkit-user-select:text}
+.topt .tagren{flex:1;min-width:0;width:72px;height:36px;padding:0 8px;border-radius:3px;border:1px solid var(--cyan);background:var(--well);color:var(--txt);font-size:13px;user-select:text;-webkit-user-select:text}
 .topt .tagren:focus{outline:none}
 .topt .tagren-ok,.topt .tagren-no{width:36px;height:36px;padding:0;flex:none}
 .tagadd{flex:none;display:flex;gap:6px}
-.tagadd input{flex:1;min-width:0;height:34px;padding:0 10px;border-radius:3px;border:1px solid var(--line);background:var(--well);color:var(--txt);font-size:13px;user-select:text;-webkit-user-select:text}
+.tagadd input{flex:1;min-width:64px;width:64px;height:34px;padding:0 10px;border-radius:3px;border:1px solid var(--line);background:var(--well);color:var(--txt);font-size:13px;user-select:text;-webkit-user-select:text}
 .tagadd input:focus{outline:none;border-color:var(--line)}
 .tagadd .btn{width:44px;height:34px;font-size:16px;padding:0}
 .tagadd[hidden]{display:none}
 .topt{display:flex;align-items:center;gap:4px;flex:none}
-.topt-b{flex:1;min-width:0;display:flex;align-items:center;gap:9px;height:36px;padding:0 8px;border-radius:3px;text-align:left;font-weight:600;overflow:hidden;white-space:nowrap}
+.topt-b{flex:1;min-width:0;display:flex;align-items:center;gap:9px;height:36px;padding:0 10px 0 8px;border-radius:3px;text-align:left;font-weight:600;overflow:hidden;white-space:nowrap}
 .topt-b.on{color:var(--cyan);background:var(--cyan-dim)}
 .tck{width:16px;height:16px;flex:none;border:1px solid #4a5160;border-radius:3px;display:inline-flex;align-items:center;justify-content:center;font-style:normal;font-size:11px}
 .topt-b.on .tck{border-color:var(--line)}
