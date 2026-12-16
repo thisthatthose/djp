@@ -2348,11 +2348,13 @@ async function autoRescan(){
 async function autoRelink(){
   if(!HAS_FS||autoAsked||libState.scanning||!libState.roots.length||libState.linked)return;
   autoAsked=true;
-  let any=false;
+  let any=false,last=0;
+  try{last=+localStorage.getItem(LSKEY)||0;}catch(e){}
+  const due=Date.now()-last>=RESCAN_MS;   // 권한만 되살릴 땐 스캔하지 않고, 하루가 지났을 때만 재스캔
   for(const r of libState.roots){
     let pm='prompt';
     try{pm=await r.handle.queryPermission({mode:'read'});if(pm!=='granted')pm=await r.handle.requestPermission({mode:'read'});}catch(e){}
-    if(pm==='granted'){any=true;await scanRoot(r.handle,true);}
+    if(pm==='granted'){any=true;if(due)await scanRoot(r.handle,true);}
   }
   if(any){libState.linked=true;renderBanner();}
 }
@@ -2697,7 +2699,8 @@ function entryByKey(key){
   }
   return null;
 }
-function buildQueue(){
+function buildQueue(){return buildQueueAll().filter(playable);}
+function buildQueueAll(){
   if(ltab==='u')return urlItems.map(u=>urlEntry(u));
   if(ltab==='p'){
     const out=[];
@@ -2773,9 +2776,10 @@ let renderLimit=120;
 function renderList(){
   renderBanner();renderSubbar();
   document.querySelectorAll('#ltabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===ltab?'true':'false'));
-  $('#tab-q .n').textContent=pl.length?`(${pl.length})`:'';
+  const nq=pl.reduce((n,k)=>{const e=entryByKey(k);return e&&playable(e)?n+1:n;},0);
+  $('#tab-q .n').textContent=nq?`(${nq})`:'';
   $('#tab-u .n').textContent=urlItems.length?`(${urlItems.length})`:'';
-  const abN=abCount();
+  const abN=Object.keys(abMap).reduce((n,k)=>{const e=entryByKey(k);return e&&playable(e)?n+abMap[k].length:n;},0);
   $('#tab-p .n').textContent=abN?`(${abN})`:'';
 
   const ul=$('#list'),empty=$('#nolist');
@@ -2787,7 +2791,7 @@ function renderList(){
     const pre=fpath?fpath+'/':'';
     const dirs=new Map(),files=[];
     for(const e of lib.values()){
-      if(e.url)continue;
+      if(e.url||!playable(e))continue;
       if(pre&&!e.path.startsWith(pre))continue;
       const rest=e.path.slice(pre.length);
       const j=rest.indexOf('/');
