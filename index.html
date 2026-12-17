@@ -2583,10 +2583,10 @@ function applyAB(key,rng){
   const r=rng||abLatest(key);
   state.A=r&&typeof r.a==='number'?r.a:null;
   state.B=r&&typeof r.b==='number'?r.b:null;
-  state.ghost=null;
-  state.abOn=abValid();
-  state.pendA=!state.abOn&&state.A!=null;
-  state.pendB=!state.abOn&&state.B!=null;
+  state.ghost=r&&r.a<r.b?{a:state.A,b:state.B}:null;   // 저장 구간은 대기 표시만
+  state.abOn=false;                       // 곡을 불러올 때 REPEAT 기본값은 off
+  state.pendA=!abValid()&&state.A!=null;
+  state.pendB=!abValid()&&state.B!=null;
   syncABUI();
 }
 function syncABUI(fromTyping){
@@ -3155,7 +3155,7 @@ async function load(i,autoplay){
   let startPos=0;
   if(bootResume&&bootResume.key===t.key&&bootResume.t>0)startPos=bootResume.t;
   bootResume=null;
-  if(forceRange&&abLive())startPos=state.A;
+  if(forceRange&&abValid())startPos=state.A;
   forceRange=null;
   curStartPos=startPos;
   syncCursor=-1;syncHist=[];syncEngaged=false;boxFollow=null;
