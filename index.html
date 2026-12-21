@@ -6,7 +6,7 @@
   <title>DJP — 웹 이미지 추출 · 변환</title>
   <meta name="theme-color" content="#1e293b" />
   <meta name="application-name" content="DJP" />
-  <link rel="manifest" href="./manifest.webmanifest?v=djp-3" />
+  <link rel="manifest" href="./manifest.webmanifest?v=djp-4" />
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
   <style>
     :root { --bg:#0f172a; --card:#1e293b; --line:#334155; --txt:#f8fafc; --sub:#94a3b8; --pri:#3b82f6; --ok:#10b981; }
@@ -149,7 +149,7 @@
     };
 
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js?v=djp-3', { scope: './' })
+      navigator.serviceWorker.register('./sw.js?v=djp-4', { scope: './' })
         .then((reg) => { statusEl.textContent = 'Service Worker 정상 등록 (scope: ' + reg.scope + ')'; })
         .catch((err) => { statusEl.textContent = 'Service Worker 오류: ' + err.message; });
     }

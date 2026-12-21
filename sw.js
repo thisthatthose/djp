@@ -1,9 +1,11 @@
-const CACHE_NAME = 'djp-cache-v3';
+const CACHE_NAME = 'djp-cache-v4';
 const PRECACHE = [
   './',
   './index.html',
-  './manifest.webmanifest?v=djp-3',
-  './icon.svg'
+  './manifest.webmanifest?v=djp-4',
+  './icon.svg',
+  './icon-192.png',
+  './icon-512.png'
 ];
 
 self.addEventListener('install', (e) => {
