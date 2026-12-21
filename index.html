@@ -3051,7 +3051,7 @@ $('#urlAddBtn').onclick=()=>{
   if(ytId){titleTried.delete(item.url);fillYtTitle(item.url);}
 };
 
-function addFiles(files){
+function addFiles(files,playNow){
   const arr=[...files].filter(f=>AUDIO_EXT.test(f.name)||/^audio\/|^video\//i.test(f.type));
   if(!arr.length){toast('재생 가능한 미디어 파일이 없어요');return;}
   const added=[];
@@ -3063,6 +3063,10 @@ function addFiles(files){
   });
   plSave();libSave();
   if(!list.length){list=added;load(0,true);}
+  else if(playNow){
+    added.forEach(e=>{if(!list.some(x=>x.key===e.key))list.push(e);});
+    load(list.findIndex(x=>x.key===added[0].key),true);
+  }
   renderList();
   toast(`${added.length}개 파일 추가됨`);
 }
@@ -3145,7 +3149,7 @@ async function load(i,autoplay){
   idx=clamp(i,0,list.length-1);
   const t=list[idx];
   if(!playable(t)){forceRange=null;toast('파일을 찾을 수 없어요 · 폴더를 재연결해 보세요');return;}
-  if(!t.file&&!t.url){const ok=await resolveEntry(t);if(!ok){forceRange=null;toast('폴더 권한이 필요해요');return;}}
+  if(!t.file&&!t.url){const ok=await resolveEntry(t);if(list[idx]!==t)return;if(!ok){forceRange=null;toast('폴더 권한이 필요해요');return;}}
 
   counted=false;accT=0;isVideoMedia=false;corsBypass=false;
   loadingTrack=true;
@@ -3609,6 +3613,30 @@ if(list.length){
 let isLockedFn=()=>false;
 requestAnimationFrame(raf);
 fillYtTitles();
+/* ── 설치된 PWA로 파일 열기 ── */
+/* PC(Chrome·Edge): mp3/mp4 더블클릭·연결 프로그램 */
+if('launchQueue' in window){
+  launchQueue.setConsumer(async p=>{
+    if(!p.files||!p.files.length)return;
+    const got=await Promise.allSettled(p.files.map(h=>h.getFile()));
+    const files=got.filter(r=>r.status==='fulfilled').map(r=>r.value);
+    if(files.length)addFiles(files,true);else toast('파일을 열 수 없어요');
+  });
+}
+/* 안드로이드: 공유 → Daijou Player (sw.js가 임시 보관한 파일을 가져옴) */
+(async function takeShared(){
+  if(!new URLSearchParams(location.search).has('shared'))return;
+  history.replaceState(history.state,'',location.pathname);
+  try{
+    const c=await caches.open('daijou-share'),files=[];
+    for(const k of await c.keys()){
+      const r=await c.match(k),b=await r.blob();
+      files.push(new File([b],decodeURIComponent(r.headers.get('x-name')||'shared'),{type:b.type,lastModified:+r.headers.get('x-time')||Date.now()}));
+      await c.delete(k);
+    }
+    if(files.length)addFiles(files,true);
+  }catch(e){toast('공유한 파일을 열 수 없어요');}
+})();
 /* ── 백업/복원: daijou.* 저장 데이터를 JSON 한 파일로 (스캔 캐시 제외) ── */
 (function backup(){
   const SKIP=new Set(['daijou.lib.v1','daijou.lastscan.v1','daijou.envnote']);
