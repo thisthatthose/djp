@@ -1,32 +1,72 @@
-const CACHE_NAME = 'djp-cache-v4';
-const PRECACHE = [
+const CACHE_NAME = 'daijou-pwa-v2';
+const ASSETS = [
   './',
   './index.html',
-  './manifest.webmanifest?v=djp-4',
-  './icon.svg',
+  './manifest.webmanifest',
+  './DJ.png',
+  './icon-180.png',
   './icon-192.png',
   './icon-512.png'
 ];
 
-self.addEventListener('install', (e) => {
-  self.skipWaiting();
-  e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(PRECACHE)));
-});
-
-self.addEventListener('activate', (e) => {
-  e.waitUntil(
-    caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('djp-') && k !== CACHE_NAME).map((k) => caches.delete(k))))
-      .then(() => self.clients.claim())
+self.addEventListener('install', event => {
+  event.waitUntil(
+    caches.open(CACHE_NAME).then(cache => cache.addAll(ASSETS)).then(() => self.skipWaiting())
   );
 });
 
-self.addEventListener('fetch', (e) => {
-  const req = e.request;
-  if (req.method !== 'GET') return;
-  if (req.mode === 'navigate' || req.url.includes('manifest.webmanifest') || req.url.includes('sw.js')) {
-    e.respondWith(fetch(req).catch(() => caches.match(req)));
+self.addEventListener('activate', event => {
+  event.waitUntil(
+    caches.keys().then(keys =>
+      Promise.all(keys.filter(k => k !== CACHE_NAME && k !== 'daijou-share').map(k => caches.delete(k)))
+    ).then(() => self.clients.claim())
+  );
+});
+
+self.addEventListener('fetch', event => {
+  const req = event.request;
+  if (req.method === 'POST' && new URL(req.url).pathname.endsWith('/share-target')) {
+    event.respondWith(saveShared(req));
     return;
   }
-  e.respondWith(caches.match(req).then((r) => r || fetch(req)));
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
+
+  if (req.mode === 'navigate') {
+    event.respondWith(
+      fetch(req).then(res => {
+        const copy = res.clone();
+        caches.open(CACHE_NAME).then(c => c.put('./index.html', copy));
+        return res;
+      }).catch(() => caches.match('./index.html'))
+    );
+    return;
+  }
+
+  event.respondWith(
+    caches.match(req).then(cached => cached || fetch(req).then(res => {
+      if (res && res.status === 200) {
+        const copy = res.clone();
+        caches.open(CACHE_NAME).then(c => c.put(req, copy));
+      }
+      return res;
+    }))
+  );
 });
+
+async function saveShared(req) {
+  try {
+    const files = (await req.formData()).getAll('media');
+    const cache = await caches.open('daijou-share');
+    await Promise.all((await cache.keys()).map(k => cache.delete(k)));
+    await Promise.all(files.map((f, i) => cache.put('./shared/' + i, new Response(f, {
+      headers: {
+        'Content-Type': f.type,
+        'x-name': encodeURIComponent(f.name),
+        'x-time': String(f.lastModified || Date.now())
+      }
+    }))));
+  } catch (e) {}
+  return Response.redirect('./?shared=1', 303);
+}
