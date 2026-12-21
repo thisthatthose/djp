@@ -1,72 +1,43 @@
-const CACHE_NAME = 'daijou-pwa-v2';
-const ASSETS = [
+const CACHE_NAME = 'djp-cache-v2';
+const PRECACHE_URLS = [
   './',
   './index.html',
-  './manifest.webmanifest',
-  './DJ.png',
-  './icon-180.png',
-  './icon-192.png',
-  './icon-512.png'
+  './manifest.webmanifest?v=djp-2',
+  './icon.svg'
 ];
 
-self.addEventListener('install', event => {
+self.addEventListener('install', (event) => {
+  self.skipWaiting();
   event.waitUntil(
-    caches.open(CACHE_NAME).then(cache => cache.addAll(ASSETS)).then(() => self.skipWaiting())
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_URLS))
   );
 });
 
-self.addEventListener('activate', event => {
+self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then(keys =>
-      Promise.all(keys.filter(k => k !== CACHE_NAME && k !== 'daijou-share').map(k => caches.delete(k)))
+    caches.keys().then((keys) =>
+      Promise.all(
+        keys
+          .filter((key) => key !== CACHE_NAME && key.startsWith('djp-'))
+          .map((key) => caches.delete(key))
+      )
     ).then(() => self.clients.claim())
   );
 });
 
-self.addEventListener('fetch', event => {
+self.addEventListener('fetch', (event) => {
   const req = event.request;
-  if (req.method === 'POST' && new URL(req.url).pathname.endsWith('/share-target')) {
-    event.respondWith(saveShared(req));
-    return;
-  }
   if (req.method !== 'GET') return;
-  const url = new URL(req.url);
-  if (url.origin !== self.location.origin) return;
 
-  if (req.mode === 'navigate') {
+  // HTML / manifest / sw 요청은 항상 네트워크 우선
+  if (req.mode === 'navigate' || req.url.includes('manifest.webmanifest') || req.url.includes('sw.js')) {
     event.respondWith(
-      fetch(req).then(res => {
-        const copy = res.clone();
-        caches.open(CACHE_NAME).then(c => c.put('./index.html', copy));
-        return res;
-      }).catch(() => caches.match('./index.html'))
+      fetch(req).catch(() => caches.match(req))
     );
     return;
   }
 
   event.respondWith(
-    caches.match(req).then(cached => cached || fetch(req).then(res => {
-      if (res && res.status === 200) {
-        const copy = res.clone();
-        caches.open(CACHE_NAME).then(c => c.put(req, copy));
-      }
-      return res;
-    }))
+    caches.match(req).then((cached) => cached || fetch(req))
   );
 });
-
-async function saveShared(req) {
-  try {
-    const files = (await req.formData()).getAll('media');
-    const cache = await caches.open('daijou-share');
-    await Promise.all((await cache.keys()).map(k => cache.delete(k)));
-    await Promise.all(files.map((f, i) => cache.put('./shared/' + i, new Response(f, {
-      headers: {
-        'Content-Type': f.type,
-        'x-name': encodeURIComponent(f.name),
-        'x-time': String(f.lastModified || Date.now())
-      }
-    }))));
-  } catch (e) {}
-  return Response.redirect('./?shared=1', 303);
-}
