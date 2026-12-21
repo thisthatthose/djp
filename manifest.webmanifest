@@ -1,8 +1,8 @@
 {
   "id": "/djp/",
-  "name": "DJP",
+  "name": "DJP — 웹 이미지 추출 · 변환",
   "short_name": "DJP",
-  "description": "DJP 독립 PWA 애플리케이션",
+  "description": "독립 실행형 웹 이미지 추출 및 포맷 변환 PWA",
   "start_url": "/djp/",
   "scope": "/djp/",
   "display": "standalone",

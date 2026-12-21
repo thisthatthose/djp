@@ -5,46 +5,155 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>DJP — 웹 이미지 추출 · 변환</title>
   <meta name="theme-color" content="#1e293b" />
-  <link rel="manifest" href="./manifest.webmanifest?v=djp-2" />
+  <meta name="application-name" content="DJP" />
+  <link rel="manifest" href="./manifest.webmanifest?v=djp-3" />
   <link rel="icon" href="./icon.svg" type="image/svg+xml" />
   <style>
-    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: #0f172a; color: #f8fafc; display: grid; place-items: center; min-height: 100vh; }
-    .card { background: #1e293b; border: 1px solid #334155; border-radius: 16px; padding: 32px; max-width: 520px; width: calc(100% - 32px); box-shadow: 0 20px 40px rgba(0,0,0,0.35); }
-    h1 { margin: 0 0 10px; font-size: 1.5rem; }
-    p { margin: 0 0 20px; color: #cbd5e1; line-height: 1.6; font-size: 0.95rem; }
-    .badge { display: inline-block; padding: 4px 10px; border-radius: 999px; background: #3b82f6; color: #fff; font-size: 0.78rem; font-weight: 600; margin-bottom: 12px; }
-    button { background: #3b82f6; color: #fff; border: none; border-radius: 10px; padding: 10px 16px; font-size: 0.9rem; font-weight: 600; cursor: pointer; }
-    button:hover { background: #2563eb; }
-    .status { margin-top: 14px; font-size: 0.85rem; color: #94a3b8; }
+    :root { --bg:#0f172a; --card:#1e293b; --line:#334155; --txt:#f8fafc; --sub:#94a3b8; --pri:#3b82f6; --ok:#10b981; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family:system-ui,-apple-system,sans-serif; background:var(--bg); color:var(--txt); min-height:100vh; }
+    header { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px 16px; background:var(--card); border-bottom:1px solid var(--line); }
+    .brand { display:flex; align-items:center; gap:10px; font-weight:700; }
+    .pill { font-size:.75rem; padding:4px 10px; border-radius:999px; background:#1d4ed8; color:#fff; }
+    .toolbar { display:flex; flex-wrap:wrap; gap:8px; padding:12px 16px; background:#111827; border-bottom:1px solid var(--line); }
+    input[type="url"], select { background:var(--card); color:var(--txt); border:1px solid var(--line); border-radius:8px; padding:8px 10px; }
+    input[type="url"] { flex:1; min-width:220px; }
+    button { background:var(--pri); color:#fff; border:none; border-radius:8px; padding:8px 12px; font-weight:600; cursor:pointer; }
+    button.sec { background:#334155; }
+    button.ok { background:var(--ok); }
+    main { padding:16px; display:grid; grid-template-columns:repeat(auto-fill,minmax(220px,1fr)); gap:14px; }
+    .item { background:var(--card); border:1px solid var(--line); border-radius:12px; overflow:hidden; display:flex; flex-direction:column; }
+    .thumb { aspect-ratio:4/3; display:grid; place-items:center; background:#0b1220; font-size:.85rem; color:var(--sub); overflow:hidden; }
+    .thumb img { width:100%; height:100%; object-fit:cover; }
+    .meta { padding:10px; display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:.82rem; }
+    .status { padding:8px 16px; font-size:.8rem; color:var(--sub); border-top:1px solid var(--line); background:var(--card); }
   </style>
 </head>
 <body>
-  <main class="card">
-    <span class="badge">PWA 독립 식별자: /djp/</span>
-    <h1>DJP</h1>
-    <p>기존 WebCanvas / PDF 뷰어와 분리된 <strong>DJP 전용 PWA 설정</strong>이 적용된 기본 템플릿입니다. 기존 앱의 본문 HTML을 이 파일의 <code>&lt;body&gt;</code> 영역에 그대로 옮겨 사용하면 됩니다.</p>
-    <button id="refreshBtn" type="button">캐시 새로고침</button>
-    <div class="status" id="status">Service Worker 준비 중...</div>
-  </main>
+  <header>
+    <div class="brand">
+      <img src="./icon.svg" alt="" width="24" height="24" style="border-radius:6px;" />
+      <span>DJP — 웹 이미지 추출 · 변환</span>
+      <span class="pill">scope: /djp/</span>
+    </div>
+    <button id="installBtn" type="button" class="ok" style="display:none;">앱 설치</button>
+  </header>
+
+  <div class="toolbar">
+    <input id="fileInput" type="file" accept="image/*" multiple hidden />
+    <button id="addBtn" type="button">이미지 불러오기</button>
+    <select id="formatSel" aria-label="저장 포맷">
+      <option value="image/png">PNG</option>
+      <option value="image/jpeg">JPG</option>
+      <option value="image/webp">WEBP</option>
+    </select>
+    <button id="sampleBtn" type="button" class="sec">샘플 추가</button>
+    <button id="downloadAllBtn" type="button" class="ok">전체 변환 저장</button>
+    <button id="resetBtn" type="button" class="sec">캐시 초기화</button>
+  </div>
+
+  <main id="grid"></main>
+  <div class="status" id="status">독립 PWA 준비 중...</div>
 
   <script>
+    const grid = document.getElementById('grid');
     const statusEl = document.getElementById('status');
-    if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('./sw.js?v=djp-2', { scope: './' })
-        .then((reg) => {
-          statusEl.textContent = 'Service Worker 등록 완료 (scope: ' + reg.scope + ')';
-        })
-        .catch((err) => {
-          statusEl.textContent = 'Service Worker 등록 실패: ' + err.message;
-        });
+    const formatSel = document.getElementById('formatSel');
+    const items = [];
+
+    function render() {
+      grid.innerHTML = '';
+      if (!items.length) {
+        grid.innerHTML = '<div style="grid-column:1/-1;color:#94a3b8;padding:32px;text-align:center;">「이미지 불러오기」 또는 「샘플 추가」로 작업을 시작하세요.</div>';
+        return;
+      }
+      items.forEach((it, idx) => {
+        const card = document.createElement('div');
+        card.className = 'item';
+        card.innerHTML = `
+          <div class="thumb"><img src="${it.url}" alt="${it.name}" /></div>
+          <div class="meta">
+            <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${it.name}</span>
+            <button type="button" class="sec" data-idx="${idx}">저장</button>
+          </div>`;
+        card.querySelector('button').onclick = () => convertAndDownload(it);
+        grid.appendChild(card);
+      });
     }
-    document.getElementById('refreshBtn').addEventListener('click', async () => {
+
+    async function convertAndDownload(it) {
+      const mime = formatSel.value;
+      const ext = mime.split('/')[1].replace('jpeg', 'jpg');
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        canvas.width = img.naturalWidth || 800;
+        canvas.height = img.naturalHeight || 600;
+        canvas.getContext('2d').drawImage(img, 0, 0);
+        canvas.toBlob((blob) => {
+          if (!blob) return;
+          const a = document.createElement('a');
+          a.href = URL.createObjectURL(blob);
+          a.download = it.name.replace(/\.[^.]+$/, '') + '.' + ext;
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+        }, mime, 0.92);
+      };
+      img.src = it.url;
+    }
+
+    document.getElementById('addBtn').onclick = () => document.getElementById('fileInput').click();
+    document.getElementById('fileInput').onchange = (e) => {
+      for (const f of e.target.files) {
+        items.push({ name: f.name, url: URL.createObjectURL(f) });
+      }
+      render();
+    };
+
+    document.getElementById('sampleBtn').onclick = () => {
+      const c = document.createElement('canvas');
+      c.width = 640; c.height = 480;
+      const ctx = c.getContext('2d');
+      const g = ctx.createLinearGradient(0, 0, 640, 480);
+      g.addColorStop(0, '#1d4ed8'); g.addColorStop(1, '#0f172a');
+      ctx.fillStyle = g; ctx.fillRect(0, 0, 640, 480);
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 42px system-ui';
+      ctx.fillText('DJP Sample ' + (items.length + 1), 160, 250);
+      items.push({ name: 'djp_sample_' + (items.length + 1) + '.png', url: c.toDataURL('image/png') });
+      render();
+    };
+
+    document.getElementById('downloadAllBtn').onclick = () => items.forEach(convertAndDownload);
+
+    document.getElementById('resetBtn').onclick = async () => {
       if ('caches' in window) {
         const keys = await caches.keys();
         await Promise.all(keys.filter((k) => k.startsWith('djp-')).map((k) => caches.delete(k)));
       }
       location.reload();
+    };
+
+    let deferredPrompt;
+    const installBtn = document.getElementById('installBtn');
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      installBtn.style.display = 'inline-block';
     });
+    installBtn.onclick = async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      deferredPrompt = null;
+      installBtn.style.display = 'none';
+    };
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js?v=djp-3', { scope: './' })
+        .then((reg) => { statusEl.textContent = 'Service Worker 정상 등록 (scope: ' + reg.scope + ')'; })
+        .catch((err) => { statusEl.textContent = 'Service Worker 오류: ' + err.message; });
+    }
+    render();
   </script>
 </body>
 </html>

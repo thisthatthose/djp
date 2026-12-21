@@ -1,43 +1,30 @@
-const CACHE_NAME = 'djp-cache-v2';
-const PRECACHE_URLS = [
+const CACHE_NAME = 'djp-cache-v3';
+const PRECACHE = [
   './',
   './index.html',
-  './manifest.webmanifest?v=djp-2',
+  './manifest.webmanifest?v=djp-3',
   './icon.svg'
 ];
 
-self.addEventListener('install', (event) => {
+self.addEventListener('install', (e) => {
   self.skipWaiting();
-  event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_URLS))
+  e.waitUntil(caches.open(CACHE_NAME).then((c) => c.addAll(PRECACHE)));
+});
+
+self.addEventListener('activate', (e) => {
+  e.waitUntil(
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((k) => k.startsWith('djp-') && k !== CACHE_NAME).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
   );
 });
 
-self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(
-        keys
-          .filter((key) => key !== CACHE_NAME && key.startsWith('djp-'))
-          .map((key) => caches.delete(key))
-      )
-    ).then(() => self.clients.claim())
-  );
-});
-
-self.addEventListener('fetch', (event) => {
-  const req = event.request;
+self.addEventListener('fetch', (e) => {
+  const req = e.request;
   if (req.method !== 'GET') return;
-
-  // HTML / manifest / sw 요청은 항상 네트워크 우선
   if (req.mode === 'navigate' || req.url.includes('manifest.webmanifest') || req.url.includes('sw.js')) {
-    event.respondWith(
-      fetch(req).catch(() => caches.match(req))
-    );
+    e.respondWith(fetch(req).catch(() => caches.match(req)));
     return;
   }
-
-  event.respondWith(
-    caches.match(req).then((cached) => cached || fetch(req))
-  );
+  e.respondWith(caches.match(req).then((r) => r || fetch(req)));
 });
