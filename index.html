@@ -428,6 +428,13 @@ input[type=number]::-webkit-outer-spin-button,input[type=number]::-webkit-inner-
   #app{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);max-width:none}
   .top{grid-column:1/-1}#deck{overflow-y:auto;justify-content:center}#rack{border-top:0;border-left:1px solid var(--line)}
 }
+/* 컨트롤 박스는 필요한 만큼, 남는 공간은 디스플레이·가사창 */
+#deck{flex:1 1 0;min-height:0;overflow-y:auto}
+#rack{flex:0 1 auto}
+#p-mixer{flex:0 1 auto}
+.stage.active,.stage.active.show-lyric{flex:1 1 0;height:auto;min-height:130px}
+#deck>.mod{flex:none}
+@media (min-width:820px) and (orientation:landscape){#rack{overflow-y:auto}}
 </style>
 </head>
 <body>
@@ -677,7 +684,7 @@ const graphMedia=media,plainMedia=media.cloneNode(false);
 function useMedia(el){if(media===el)return;const old=media;media=el;old.pause();old.removeAttribute('src');old.load();old.replaceWith(el);}
 function onMedia(type,fn,opt){const once=!!(opt&&opt.once);const h=e=>{if(e.target!==media)return;if(once)stage.removeEventListener(type,h,true);fn(e);};stage.addEventListener(type,h,true);return()=>stage.removeEventListener(type,h,true);}
 const LYRIC_COLORS=[{name:'WHITE',val:'#eef2f7'},{name:'AMBER',val:'#ff9e00'},{name:'CYAN',val:'#00d2ff'},{name:'MINT',val:'#2ce67b'},{name:'CORAL',val:'#ff7b6b'}];
-const state={vol:0.8,speed:1,speedOn:true,pitchLock:true,vfold:false,loop:'off',mute:false,A:null,B:null,abOn:false,pendA:false,pendB:false,ghost:null,audioOnly:false,showLyric:false,lyrColorIdx:0,lyrFs:16,eqOn:true,eq:[0,0,0,0,0],gain:0,key:0,keyOn:false};
+const state={vol:0.8,speed:1,speedOn:true,pitchLock:true,vfold:false,loop:'off',mute:false,A:null,B:null,abOn:false,pendA:false,pendB:false,ghost:null,audioOnly:false,showLyric:true,lyrColorIdx:0,lyrFs:16,eqOn:true,eq:[0,0,0,0,0],gain:0,key:0,keyOn:false};
 const KEY_MAX=5;
 let keyKnob=null,colKnob=null,fsKnob=null,volKnob=null,spdKnob=null,gainKnob=null,eqKnobs=[];
 let list=[], idx=-1, curURL=null, needsDraw=true, errCount=0, corsBypass=false;
@@ -713,12 +720,12 @@ let isVideoMedia=false;
 function updateStageUI(){
   const t=list[idx],yt=!!(t&&t.ytId),hasVisualMedia=isVideoMedia||yt,showLyric=state.showLyric;
   document.body.classList.toggle('yt-mode',yt);document.body.classList.toggle('vid',isVideoMedia);
-  const stageActive=!!t&&(hasVisualMedia||showLyric);
+  const stageActive=true;
   stage.classList.toggle('active',stageActive);document.body.classList.toggle('stage-on',stageActive);
   stage.classList.toggle('is-video',isVideoMedia);stage.classList.toggle('is-yt',yt);stage.classList.toggle('show-lyric',showLyric);
   $('#ytHost').style.display=yt?'block':'none';
   media.style.display=(!yt&&isVideoMedia)?'block':'none';
-  $('#vizCanvas').style.display=(stageActive&&!hasVisualMedia)?'block':'none';
+  $('#vizCanvas').style.display=(!hasVisualMedia&&!showLyric)?'block':'none';
   $('#lyricBtn').classList.toggle('on',showLyric);$('#lyricBtn').setAttribute('aria-pressed',showLyric);
   $('#badge').textContent=yt?'YOUTUBE':(isVideoMedia?`VIDEO ${media.videoWidth||''}×${media.videoHeight||''}`:(t&&t.url?'STREAM':'AUDIO'));
   layoutVideo();applyView();renderLyricPane();eqUI();keyUI();applyKey();visUI();syncPlayUI();needsDraw=true;
@@ -1000,14 +1007,46 @@ $('#fsBtn').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen()
 $('#listBtn').onclick=()=>toggleList();$('#listClose').onclick=$('#mpOpen').onclick=()=>toggleList(false);
 document.querySelectorAll('#ltabs button').forEach(b=>b.onclick=()=>{ltab=b.dataset.t;renderList();});
 $('#q').oninput=renderList;
+function addLyrics(files){
+  const base=f=>(f._path||f.webkitRelativePath||('직접 추가/'+f.name)).replace(/\.[^.]+$/,'');
+  const songs=new Map(files.filter(f=>AUDIO_EXT.test(f.name)).map(f=>[base(f),(f._path||f.webkitRelativePath||('직접 추가/'+f.name))+'|'+f.size]));
+  files.filter(f=>/\.lrc$/i.test(f.name)).forEach(async f=>{const k=songs.get(base(f));if(k&&!getLyric(k)){setLyric(k,await f.text());if(list[idx]&&list[idx].key===k)renderLyricPane();}});
+}
 function addFiles(files,dir){
-  const added=files.filter(f=>AUDIO_EXT.test(f.name)||/^(audio|video)\//.test(f.type)).map(f=>{const e=regFile(f,f.webkitRelativePath||(dir+f.name));if(!pl.includes(e.key))pl.push(e.key);return e;});
+  addLyrics(files);
+  const added=files.filter(f=>AUDIO_EXT.test(f.name)||/^(audio|video)\//.test(f.type)).map(f=>{const e=regFile(f,f._path||f.webkitRelativePath||(dir+f.name));if(!pl.includes(e.key))pl.push(e.key);return e;});
   if(!added.length)return;libSave();
   if(!playable(list[idx])){list=pl.map(entryByKey).filter(playable);load(list.indexOf(added[0]),false);}
   else{added.forEach(e=>{if(!list.includes(e))list.push(e);});renderPanel();}
   toast(added.length+'개 추가됨');
 }
-$('#addBtn').onclick=()=>$('#fileIn').click();$('#dirBtn').onclick=()=>$('#dirIn').click();
+$('#addBtn').onclick=()=>$('#fileIn').click();
+
+/* 폴더 연결: 지원 브라우저는 연결을 기억, 그 외에는 폴더 선택 */
+let dirHandle=null,scanning=false;
+function idb(mode,fn){return new Promise((res,rej)=>{const o=indexedDB.open('daijou',1);o.onupgradeneeded=()=>o.result.createObjectStore('h');o.onerror=()=>rej(o.error);o.onsuccess=()=>{const db=o.result,tx=db.transaction('h',mode),r=fn(tx.objectStore('h'));tx.oncomplete=()=>{db.close();res(r.result);};tx.onerror=()=>{db.close();rej(tx.error);};};});}
+async function walk(h,path,out){for await(const e of h.values()){try{if(e.kind==='directory')await walk(e,path+e.name+'/',out);else if(AUDIO_EXT.test(e.name)||/\.lrc$/i.test(e.name)){const f=await e.getFile();f._path=path+e.name;out.push(f);}}catch(x){}}return out;}
+async function scanFolder(){
+  if(scanning)return;scanning=true;toast('폴더 스캔 중…');
+  try{const files=await walk(dirHandle,dirHandle.name+'/',[]);addFiles(files,'');if(!files.some(f=>AUDIO_EXT.test(f.name)))toast('재생할 파일이 없어요');dirUI();}
+  catch(e){toast('폴더를 읽지 못했어요. 다시 연결해 주세요');}
+  scanning=false;
+}
+async function connectFolder(){
+  if(!window.showDirectoryPicker){$('#dirIn').click();return;}
+  try{dirHandle=await window.showDirectoryPicker();}catch(e){if(e.name!=='AbortError')$('#dirIn').click();return;}
+  try{await idb('readwrite',s=>s.put(dirHandle,'dir'));}catch(e){}
+  scanFolder();
+}
+async function rescan(){
+  if(!dirHandle){connectFolder();return;}
+  try{if(await dirHandle.requestPermission({mode:'read'})!=='granted'){toast('폴더 읽기 권한이 필요해요');return;}}catch(e){connectFolder();return;}
+  scanFolder();
+}
+const dirPath=el('span','path'),scanBtn=el('button','btn','⟳ 스캔');$('#subbar').append(dirPath,scanBtn);
+function dirUI(){dirPath.textContent=dirHandle?'연결된 폴더: '+dirHandle.name:'연결된 폴더 없음';}
+$('#dirBtn').onclick=connectFolder;scanBtn.onclick=rescan;dirUI();
+if(window.showDirectoryPicker)idb('readonly',s=>s.get('dir')).then(async h=>{if(!h)return;dirHandle=h;dirUI();if(await h.queryPermission({mode:'read'})==='granted')scanFolder();else toast('라이브러리의 ⟳ 스캔을 누르면 폴더가 다시 연결돼요');}).catch(()=>{});
 for(const id of['#fileIn','#dirIn'])$(id).onchange=e=>{addFiles([...e.target.files],'직접 추가/');e.target.value='';};
 window.addEventListener('dragover',e=>{e.preventDefault();$('#dropmask').classList.add('on');});
 window.addEventListener('dragleave',e=>{if(!e.relatedTarget)$('#dropmask').classList.remove('on');});
@@ -1024,7 +1063,7 @@ $('#rsIn').onchange=async e=>{try{const o=JSON.parse(await e.target.files[0].tex
 $('#lyrStrip').onclick=()=>{lyrBase='';$('#lyrArea').value='';renderSplitEditor('');};
 window.addEventListener('pagehide',saveNow);
 
-(function drawLoop(){if(needsDraw){const{c,w,h}=fit($('#wave')),d=activeDuration(),pos=d>0?clamp(activeCurrentTime()/d,0,1):0;c.clearRect(0,0,w,h);c.fillStyle='rgba(255,255,255,.08)';c.fillRect(0,h/2-2,w,4);c.fillStyle='rgba(255,158,0,.85)';c.fillRect(0,h/2-2,pos*w,4);needsDraw=false;}requestAnimationFrame(drawLoop);})();
+(function drawLoop(){if(graph&&!corsBypass&&!activePaused()&&$('#vizCanvas').style.display==='block'){const{c,w,h}=fit($('#vizCanvas')),a=new Uint8Array(graph.aL.frequencyBinCount);graph.aL.getByteFrequencyData(a);c.clearRect(0,0,w,h);c.fillStyle='rgba(0,210,255,.7)';for(let i=0;i<48;i++){const v=a[Math.floor(Math.pow(i/48,2)*400)+1]/255*h*.8;c.fillRect(i*w/48+1,h-v,w/48-2,v);}}if(needsDraw){const{c,w,h}=fit($('#wave')),d=activeDuration(),pos=d>0?clamp(activeCurrentTime()/d,0,1):0;c.clearRect(0,0,w,h);c.fillStyle='rgba(255,255,255,.08)';c.fillRect(0,h/2-2,w,4);c.fillStyle='rgba(255,158,0,.85)';c.fillRect(0,h/2-2,pos*w,4);needsDraw=false;}requestAnimationFrame(drawLoop);})();
 
 libLoad();buildKnobs();eqUI();keyUI();syncSpeedUI();loopUI();
 list=pl.map(entryByKey).filter(Boolean);
