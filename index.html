@@ -436,19 +436,17 @@ input[type=number]::-webkit-outer-spin-button,input[type=number]::-webkit-inner-
 #deck>.mod{flex:none}
 @media (min-width:820px) and (orientation:landscape){#rack{overflow-y:auto}}
 .lh{flex-wrap:wrap}
-.scanprog{position:fixed;left:12px;right:12px;bottom:calc(16px + env(safe-area-inset-bottom,0px));max-width:420px;margin:auto;z-index:999;display:grid;grid-template-columns:36px 1fr;gap:6px 10px;align-items:center;padding:12px 14px;background:#10151c;color:#eef;border:1px solid #00d2ff;border-radius:10px;font-size:13px}
-.scanprog[hidden]{display:none}.sp-eq{display:flex;gap:3px;height:28px;align-items:flex-end}.sp-eq i{flex:1;height:100%;background:#00d2ff;transform-origin:bottom;animation:spq .7s ease-in-out infinite alternate}
-.sp-eq i:nth-child(2){animation-delay:-.3s}.sp-eq i:nth-child(3){animation-delay:-.6s}.sp-eq i:nth-child(4){animation-delay:-.15s}.sp-eq i:nth-child(5){animation-delay:-.45s}
-@keyframes spq{from{transform:scaleY(.2)}}@keyframes spm{from{transform:translateX(-100%)}to{transform:translateX(330%)}}
-.sp-t{display:flex;justify-content:space-between;gap:8px}.sp-bar{grid-column:1/-1;height:6px;background:#263040;overflow:hidden;border-radius:3px}.sp-bar i{display:block;height:100%;background:#00d2ff;transition:width .2s}
-.scanprog.busy .sp-bar i{width:30%;animation:spm 1.1s linear infinite}.scanprog small{grid-column:1/-1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;opacity:.65}
-.scanprog.done .sp-eq i{animation:none}
-@media(prefers-reduced-motion:reduce){.sp-eq i{animation:none}}
-.mod.locked{border-color:#ff3b30}.mod.locked .led{background:#ff3b30!important;box-shadow:0 0 7px #ff3b30!important}
+.spin{display:inline-block;width:10px;height:10px;border:2px solid rgba(0,210,255,.25);border-top-color:#00d2ff;border-radius:50%;animation:spin .8s linear infinite;vertical-align:-1px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.scanmark{display:inline-flex;align-items:center;gap:4px;margin-left:auto;flex:none;font:700 10px var(--lcd);color:#00d2ff}.scanmark[hidden]{display:none}
+.mod.locked .led{background:#ff3b30!important;box-shadow:0 0 7px #ff3b30!important}
 .mod.locked .knob{--kcol:#ff3b30!important}.mod.locked .knob svg *{stroke:#ff3b30!important}.mod.locked .mbody{opacity:.75}
 #eqBtn,#lyricBtn,.rowbtn{-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
 .tagon{border-color:var(--cyan)!important;color:var(--cyan)!important}#tagDropList,#selTagList{display:flex;flex-direction:column;gap:4px;overflow:auto;min-height:0}
 .rowbtn .ck{margin-right:4px;color:var(--cyan)}
+.tagfoot{border-top:1px solid var(--line);padding-top:5px}
+.tagfoot .btn{background:rgba(0,210,255,.1);border-color:rgba(0,210,255,.22);color:#7fc4d8;font-size:10.4px}
+.tagfoot .btn.tagon{background:rgba(0,210,255,.24)}
 </style>
 </head>
 <body>
@@ -975,7 +973,7 @@ function renderList(){
     ul.append(li);
   });
 }
-function renderPanel(){if(listOpen)renderList();const t=list[idx];$('#mpTitle').textContent=t?nameOf(t):'트랙 없음';$('#cnt').textContent=String(list.filter(playable).length);extraUI();}
+function renderPanel(){if(listOpen)renderList();const t=list[idx];$('#mpTitle').textContent=t?nameOf(t):'트랙 없음';if(!busy)$('#cnt').textContent=String(list.filter(playable).length);extraUI();}
 function toggleList(force){listOpen=typeof force==='boolean'?force:!listOpen;$('#rack').classList.toggle('list-open',listOpen);$('#listBtn').setAttribute('aria-expanded',listOpen);if(listOpen)renderList();}
 
 /* 재생 */
@@ -1083,13 +1081,12 @@ $('#addBtn').onclick=()=>$('#fileIn').click();
 /* 폴더 연결: 지원 브라우저는 연결을 기억, 그 외에는 폴더 선택 */
 let dirHandle=null,scanning=false;
 function idb(mode,fn,name='h'){return new Promise((res,rej)=>{const o=indexedDB.open('daijou',2);o.onupgradeneeded=()=>{for(const n of['h','f'])if(!o.result.objectStoreNames.contains(n))o.result.createObjectStore(n);};o.onerror=()=>rej(o.error);o.onsuccess=()=>{const db=o.result,tx=db.transaction(name,mode),r=fn(tx.objectStore(name));tx.oncomplete=()=>{db.close();res(r.result);};tx.onerror=()=>{db.close();rej(tx.error);};};});}
-const progBox=el('div','scanprog');progBox.hidden=true;progBox.setAttribute('role','status');
-progBox.innerHTML='<div class="sp-eq"><i></i><i></i><i></i><i></i><i></i></div><div class="sp-t"><b></b><span></span></div><div class="sp-bar"><i></i></div><small></small>';
-document.body.append(progBox);let progT;
-function prog(title,count,name,ratio){clearTimeout(progT);progBox.hidden=false;progBox.classList.remove('done');progBox.classList.toggle('busy',ratio==null);
-  progBox.querySelector('b').textContent=title;progBox.querySelector('span').textContent=count;progBox.querySelector('small').textContent=name||'';
-  progBox.querySelector('.sp-bar i').style.width=ratio==null?'':Math.round(ratio*100)+'%';}
-function progEnd(msg){if(progBox.hidden)return;prog(msg,'','',1);progBox.classList.add('done');progT=setTimeout(()=>progBox.hidden=true,1400);}
+const SPIN='<i class="spin" aria-hidden="true"></i>';let progT,busy=false;
+function progMarks(){let m=$('#scanMark');if(!m){m=el('span','scanmark');m.id='scanMark';m.setAttribute('role','status');scanBtn.before(m);}return m;}
+function prog(title,count,name,ratio){clearTimeout(progT);busy=true;const c=$('#cnt'),m=progMarks();if(!c.querySelector('.spin'))c.innerHTML=SPIN;
+  m.hidden=false;m.innerHTML=SPIN+'<span></span>';m.lastChild.textContent=ratio==null?(parseInt(count)||0)+'곡':Math.round(ratio*100)+'%';m.title=c.title=title;}
+function progHide(){busy=false;progMarks().hidden=true;const c=$('#cnt');c.title='';c.textContent=String(list.filter(playable).length);}
+function progEnd(msg){if(!busy)return;progHide();toast(msg);}
 const DATA_FILE='daijou-data.json',SYNC='daijou.syncAt';
 let keepOld=null,dataReady=false,lastSnap='',applying=false,writing=false;
 const snapshot=()=>{const o={};Object.keys(localStorage).filter(k=>k.startsWith('daijou.')&&k!==SYNC).sort().forEach(k=>o[k]=localStorage.getItem(k));return o;};
@@ -1110,8 +1107,8 @@ setInterval(writeData,10000);document.addEventListener('visibilitychange',()=>{i
 async function walk(h,path,out){for await(const e of h.values()){try{if(e.kind==='directory')await walk(e,path+e.name+'/',out);else if(AUDIO_EXT.test(e.name)||/\.lrc$/i.test(e.name)){const f=await e.getFile();f._path=path+e.name;out.push(f);prog('폴더 찾는 중',out.length+'개 발견',f._path);}}catch(x){}}return out;}
 async function scanFolder(){
   if(scanning)return;scanning=true;scanBtn.disabled=true;prog('폴더 찾는 중','0개 발견',dirHandle.name);
-  try{await readData();if(applying)return;const files=await walk(dirHandle,dirHandle.name+'/',[]);await addFiles(files,'');if(!files.some(f=>AUDIO_EXT.test(f.name))){progBox.hidden=true;toast('재생할 파일이 없어요');}dirUI();}
-  catch(e){progBox.hidden=true;toast('폴더를 읽지 못했어요. 다시 연결해 주세요');}
+  try{await readData();if(applying)return;const files=await walk(dirHandle,dirHandle.name+'/',[]);await addFiles(files,'');if(!files.some(f=>AUDIO_EXT.test(f.name))){progHide();toast('재생할 파일이 없어요');}dirUI();}
+  catch(e){progHide();toast('폴더를 읽지 못했어요. 다시 연결해 주세요');}
   scanning=false;scanBtn.disabled=false;
 }
 async function connectFolder(){
