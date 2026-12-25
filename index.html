@@ -441,6 +441,7 @@ body:not(.stage-on) .trackbox #wave{flex:none;height:clamp(68px,13.5dvh,156px)}
 .tagfoot{border-top:1px solid var(--line);padding-top:5px}
 .tagfoot .btn{background:rgba(0,210,255,.1);border-color:rgba(0,210,255,.22);color:#7fc4d8;font-size:10.4px}
 .tagfoot .btn.tagon{background:rgba(0,210,255,.24)}
+.dirhead{list-style:none}.dirhead .btn{text-transform:none;width:100%;text-align:left;justify-content:flex-start;font-size:11px;color:var(--cyan);margin-top:4px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 </style>
 </head>
 <body>
@@ -955,19 +956,27 @@ function tabItems(){
   if(ltab==='d')return[...lib.values()].filter(e=>!e.url).sort((a,b)=>col.compare(a.path,b.path));
   return pl.map(entryByKey).filter(Boolean);
 }
+const openDirs=new Set();
 function renderList(){
   const ul=$('#list'),q=$('#q').value.trim().toLowerCase();ul.textContent='';
   const all=tabItems(),items=all.filter(e=>playable(e)&&(!q||[nameOf(e),e.path,e.url,...tagsOf(e.key)].join(' ').toLowerCase().includes(q))&&(!tagSel.size||tagsOf(e.key).some(t=>tagSel.has(t))));
   document.querySelectorAll('#ltabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===ltab));
   $('#nolist').textContent=items.length?'':all.some(e=>!playable(e))?'재스캔하면 곡이 나타납니다':'항목이 없습니다';
+  const byDir=ltab==='d',dirOf=e=>e.path.slice(0,Math.max(0,e.path.lastIndexOf('/')))||'기타';
+  if(byDir)items.sort((a,b)=>col.compare(dirOf(a),dirOf(b))||col.compare(a.path,b.path));
+  let lastDir=null,no=0,peers=items;
   items.forEach((e,i)=>{
+    if(byDir){const d=dirOf(e),open=openDirs.has(d)||!!q||tagSel.size>0;
+      if(d!==lastDir){lastDir=d;no=0;const h=el('li','dirhead'),b=el('button','btn',(open?'▾ ':'▸ ')+d+' ('+items.filter(x=>dirOf(x)===d).length+')');b.setAttribute('aria-expanded',open);
+        b.onclick=()=>{if(!openDirs.delete(d))openDirs.add(d);renderList();};h.append(b);ul.append(h);}
+      if(!open)return;}
     const li=el('li','item'+(list[idx]===e?' on':'')+(playable(e)?'':' off')),rb=el('button','rowbtn');
-    rb.append(el('span','no',String(i+1).padStart(2,'0')),el('span','nm',nameOf(e)));
+    rb.append(el('span','no',String(byDir?++no:i+1).padStart(2,'0')),el('span','nm',nameOf(e)));
     tagsOf(e.key).forEach(t=>rb.append(el('span','utag',t)));
     if(selMode){li.classList.toggle('picked',picked.has(e.key));rb.prepend(el('span','ck',picked.has(e.key)?'☑':'☐'));}
     if(getLyric(e.key))rb.append(el('span','utag lyr','LRC'));
     hold(rb,()=>{selMode=true;picked.add(e.key);selUI();renderList();});
-    rb.onclick=()=>{if(selMode){if(!picked.delete(e.key))picked.add(e.key);selUI();renderList();return;}list=items.filter(playable);load(list.indexOf(e),true);toggleList(false);};
+    rb.onclick=()=>{if(selMode){if(!picked.delete(e.key))picked.add(e.key);selUI();renderList();return;}list=items.filter(x=>playable(x)&&(!byDir||dirOf(x)===dirOf(e)));load(list.indexOf(e),true);toggleList(false);};
     li.append(rb);
     if(!selMode&&(ltab==='q'||ltab==='u')){const rm=el('button','rm','✕');rm.onclick=()=>{pl=pl.filter(k=>k!==e.key);idb('readwrite',s=>s.delete(e.key),'f').catch(()=>{});if(ltab==='u'){urlItems=urlItems.filter(u=>u.url!==e.url);lib.delete(e.key);}libSave();renderList();};li.append(rm);}
     ul.append(li);
@@ -1046,7 +1055,7 @@ function addLyrics(files){
 }
 async function keepFiles(items){
   if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
-  const total=items.length;const linked=dirHandle?items.filter(e=>e.file._path):[];for(const e of linked)idb('readwrite',s=>s.delete(e.key),'f').catch(()=>{});items=items.filter(e=>!linked.includes(e));
+  const total=items.length;const linked=dirHandle&&!keepCopy()?items.filter(e=>e.file._path):[];for(const e of linked)idb('readwrite',s=>s.delete(e.key),'f').catch(()=>{});items=items.filter(e=>!linked.includes(e));
   let have=new Set();try{have=new Set(await idb('readonly',s=>s.getAllKeys(),'f'));}catch(x){}
   const todo=items.filter(e=>!have.has(e.key));
   for(let i=0;i<todo.length;i++){const e=todo[i];prog('곡 저장 중',(i+1)+' / '+todo.length,e.name,(i+1)/todo.length);
@@ -1239,6 +1248,15 @@ document.addEventListener('keydown',e=>{if(e.target.closest('input,textarea,sele
 /* 노브 0.6초: 원래 속도·원키 */
 hold($('#spdKnob'),()=>{$('#spdKnob').dispatchEvent(new PointerEvent('pointercancel'));spdKnob.set(1);setSpeed(1);toast('속도 ×1.00');});
 hold($('#keyKnob'),()=>{$('#keyKnob').dispatchEvent(new PointerEvent('pointercancel'));keyKnob.set(0);state.key=0;applyKey();save();toast('원키');});
+/* 폴더 곡을 앱에 저장: 다시 열 때 재연결 불필요 (기기별 설정) */
+function keepCopy(){try{return localStorage.getItem('dj.keepcopy')==='1';}catch(e){return false;}}
+const keepBtn=el('button','btn','앱에 저장');scanBtn.before(keepBtn);
+function keepUI(){keepBtn.classList.toggle('tagon',keepCopy());keepBtn.setAttribute('aria-pressed',keepCopy());}
+keepBtn.onclick=async()=>{const on=!keepCopy();store('dj.keepcopy',on?1:0);keepUI();
+  const have=[...lib.values()].filter(e=>e.file);
+  if(on){toast('폴더 곡을 저장해 다음부터 바로 열려요');await keepFiles(have);if(dirHandle)rescan();}
+  else{if(dirHandle)for(const e of have.filter(e=>e.path.startsWith(dirHandle.name+'/')))idb('readwrite',s=>s.delete(e.key),'f').catch(()=>{});toast('저장한 폴더 곡을 비웠어요');}};
+keepUI();
 libLoad();const restored=restoreFiles();buildKnobs();eqUI();keyUI();syncSpeedUI();loopUI();
 list=pl.map(entryByKey).filter(Boolean);
 if(!list.length)list=urlItems.map(urlEntry);
